@@ -1,0 +1,238 @@
+{
+  "capturedAt": "2026-12-01T18:32:59.872Z",
+  "competition": {
+    "code": "BSA"
+  },
+  "season": {
+    "id": 2474,
+    "startDate": "2026-01-28",
+    "endDate": "2026-12-02"
+  },
+  "standings": [
+    {
+      "type": "TOTAL",
+      "table": [
+        {
+          "position": 1,
+          "playedGames": 37,
+          "points": 81,
+          "team": {
+            "id": 1783,
+            "name": "CR Flamengo",
+            "shortName": "Flamengo",
+            "tla": "FLA"
+          }
+        },
+        {
+          "position": 2,
+          "playedGames": 37,
+          "points": 74,
+          "team": {
+            "id": 1769,
+            "name": "SE Palmeiras",
+            "shortName": "Palmeiras",
+            "tla": "PAL"
+          }
+        },
+        {
+          "position": 3,
+          "playedGames": 37,
+          "points": 69,
+          "team": {
+            "id": 1771,
+            "name": "Cruzeiro EC",
+            "shortName": "Cruzeiro",
+            "tla": "CRU"
+          }
+        },
+        {
+          "position": 4,
+          "playedGames": 37,
+          "points": 63,
+          "team": {
+            "id": 1765,
+            "name": "Fluminense FC",
+            "shortName": "Fluminense",
+            "tla": "FLU"
+          }
+        },
+        {
+          "position": 5,
+          "playedGames": 37,
+          "points": 57,
+          "team": {
+            "id": 1768,
+            "name": "CA Paranaense",
+            "shortName": "Paranaense",
+            "tla": "CAP"
+          }
+        },
+        {
+          "position": 6,
+          "playedGames": 37,
+          "points": 57,
+          "team": {
+            "id": 1777,
+            "name": "EC Bahia",
+            "shortName": "Bahia",
+            "tla": "BAH"
+          }
+        },
+        {
+          "position": 7,
+          "playedGames": 37,
+          "points": 53,
+          "team": {
+            "id": 6685,
+            "name": "Santos FC",
+            "shortName": "Santos",
+            "tla": "SAN"
+          }
+        },
+        {
+          "position": 8,
+          "playedGames": 37,
+          "points": 52,
+          "team": {
+            "id": 1766,
+            "name": "CA Mineiro",
+            "shortName": "Mineiro",
+            "tla": "CAM"
+          }
+        },
+        {
+          "position": 9,
+          "playedGames": 37,
+          "points": 50,
+          "team": {
+            "id": 4286,
+            "name": "RB Bragantino",
+            "shortName": "Bragantino",
+            "tla": "RBB"
+          }
+        },
+        {
+          "position": 10,
+          "playedGames": 37,
+          "points": 50,
+          "team": {
+            "id": 1780,
+            "name": "CR Vasco da Gama",
+            "shortName": "Vasco da Gama",
+            "tla": "VAS"
+          }
+        },
+        {
+          "position": 11,
+          "playedGames": 37,
+          "points": 48,
+          "team": {
+            "id": 1776,
+            "name": "São Paulo FC",
+            "shortName": "São Paulo",
+            "tla": "PAU"
+          }
+        },
+        {
+          "position": 12,
+          "playedGames": 37,
+          "points": 46,
+          "team": {
+            "id": 4241,
+            "name": "Coritiba FBC",
+            "shortName": "Coritiba",
+            "tla": "COR"
+          }
+        },
+        {
+          "position": 13,
+          "playedGames": 37,
+          "points": 44,
+          "team": {
+            "id": 1782,
+            "name": "EC Vitória",
+            "shortName": "Vitória",
+            "tla": "VIT"
+          }
+        },
+        {
+          "position": 14,
+          "playedGames": 37,
+          "points": 44,
+          "team": {
+            "id": 1779,
+            "name": "SC Corinthians Paulista",
+            "shortName": "Corinthians",
+            "tla": "COR"
+          }
+        },
+        {
+          "position": 15,
+          "playedGames": 37,
+          "points": 44,
+          "team": {
+            "id": 4364,
+            "name": "Mirassol FC",
+            "shortName": "Mirassol",
+            "tla": "MIR"
+          }
+        },
+        {
+          "position": 16,
+          "playedGames": 37,
+          "points": 43,
+          "team": {
+            "id": 1770,
+            "name": "Botafogo FR",
+            "shortName": "Botafogo",
+            "tla": "BOT"
+          }
+        },
+        {
+          "position": 17,
+          "playedGames": 37,
+          "points": 41,
+          "team": {
+            "id": 6684,
+            "name": "SC Internacional",
+            "shortName": "Internacional",
+            "tla": "SCI"
+          }
+        },
+        {
+          "position": 18,
+          "playedGames": 37,
+          "points": 41,
+          "team": {
+            "id": 1767,
+            "name": "Grêmio FBPA",
+            "shortName": "Grêmio",
+            "tla": "FBP"
+          }
+        },
+        {
+          "position": 19,
+          "playedGames": 37,
+          "points": 32,
+          "team": {
+            "id": 4287,
+            "name": "Clube do Remo",
+            "shortName": "Clube do Remo",
+            "tla": "CRE"
+          }
+        },
+        {
+          "position": 20,
+          "playedGames": 37,
+          "points": 24,
+          "team": {
+            "id": 1772,
+            "name": "Chapecoense AF",
+            "shortName": "Chapecoense",
+            "tla": "CHA"
+          }
+        }
+      ]
+    }
+  ]
+}
