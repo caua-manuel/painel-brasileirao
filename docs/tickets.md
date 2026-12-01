@@ -97,3 +97,13 @@ Cada fatia é verificável sozinha. O Codex pega qualquer ticket cujos bloqueios
 - [x] `validarConfig` aceita o padrão e rejeita valores fora da faixa e campos desconhecidos.
 - [x] A resposta mantém até 120 comandos por tela e tem menos de 8.000 bytes sem rolagem.
 - [x] `docs/contract.md`, tipos e snapshots descrevem a resposta com `config` no schema 1.
+
+## 15 — POST /config + KV + página de controle
+
+**O que entrega.** Atualização da configuração via `POST /config`, persistência no KV e página de controle do painel. O `GET /painel` passa a usar a configuração persistida.
+
+**Bloqueado por** 06.
+
+- [x] `POST /config` exige autenticação de administrador e valida o corpo.
+- [x] O servidor grava a configuração no KV e a aplica à próxima resposta de `GET /painel`.
+- [x] A página de controle exibe e permite alterar a configuração do painel.

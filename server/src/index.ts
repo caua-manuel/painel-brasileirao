@@ -1,6 +1,7 @@
 import { refreshPanel, worldFromCache } from './agendador';
 import { compose } from './compositor';
-import { DEFAULT_CONFIG, type Config } from './config';
+import { validarConfig, type Config } from './config';
+import { isPanelAdmin, readConfig, saveConfig } from './config-storage';
 import type { QuotaEnv } from './cota';
 import type { PanelKV } from './kv';
 import type { World } from './mundo';
@@ -9,7 +10,12 @@ import { simulate, type SimulatedMatch } from './simulado';
 import { brasiliaDateTime } from './tempo';
 import type { Resolution } from './types';
 
-const cors = { 'Access-Control-Allow-Origin': '*' };
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+};
+const noStore = { ...cors, 'Cache-Control': 'no-store' };
 
 export function selectMatch(now: Date, config: Config, loadRealMatch?: (now: Date) => SimulatedMatch): SimulatedMatch {
   return config.simulado || !loadRealMatch ? simulate(now) : loadRealMatch(now);
@@ -18,7 +24,35 @@ export function selectMatch(now: Date, config: Config, loadRealMatch?: (now: Dat
 interface Env extends QuotaEnv {
   MODO_SIMULADO?: string;
   FOOTBALL_DATA_TOKEN?: string;
+  PAINEL_ADMIN_TOKEN?: string;
   PANEL_KV?: PanelKV;
+}
+
+async function postConfig(request: Request, env: Env): Promise<Response> {
+  if (!await isPanelAdmin(request.headers.get('Authorization'), env.PAINEL_ADMIN_TOKEN)) {
+    return Response.json({ erro: 'Autenticação de administrador necessária.' }, {
+      status: 401, headers: { ...noStore, 'WWW-Authenticate': 'Bearer' },
+    });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ erro: 'Envie um JSON válido.' }, { status: 400, headers: noStore });
+  }
+  const result = validarConfig(body);
+  if (!result.ok) return Response.json({ erro: 'Configuração inválida.', erros: result.erros }, { status: 400, headers: noStore });
+
+  try {
+    if (env.PANEL_KV) {
+      await saveConfig(env.PANEL_KV, result.config);
+      return Response.json({ config: result.config }, { headers: noStore });
+    }
+  } catch {
+    // O cliente recebe o mesmo erro para indisponibilidade do KV e ausência do binding.
+  }
+  return Response.json({ erro: 'Armazenamento da configuração indisponível.' }, { status: 503, headers: noStore });
 }
 
 function daily<T>() {
@@ -60,8 +94,15 @@ export function createWorker(requestProvider: typeof fetch = fetch) {
 
   async function fetchPanel(request: Request, env: Env = {}): Promise<Response> {
     const url = new URL(request.url);
+    if (request.method === 'OPTIONS' && (url.pathname === '/config' || url.pathname === '/painel')) {
+      return new Response(null, { status: 204, headers: cors });
+    }
+    if (url.pathname === '/config') {
+      if (request.method === 'POST') return postConfig(request, env);
+      return new Response(null, { status: 405, headers: { ...cors, Allow: 'POST, OPTIONS' } });
+    }
     if (request.method !== 'GET') return new Response(null, { status: 405, headers: { ...cors, Allow: 'GET' } });
-    if (url.pathname === '/') return new Response('Football data provided by the Football-Data.org API.');
+    if (url.pathname === '/') return new Response('Football data provided by the Football-Data.org API.', { headers: cors });
     if (url.pathname !== '/painel') return new Response(null, { status: 404, headers: cors });
 
     const width = url.searchParams.get('w');
@@ -73,7 +114,7 @@ export function createWorker(requestProvider: typeof fetch = fetch) {
     }
 
     const now = new Date();
-    const config = DEFAULT_CONFIG;
+    const config = await readConfig(env.PANEL_KV);
     const token = env.FOOTBALL_DATA_TOKEN;
     let world: World | SimulatedMatch;
     if (env.MODO_SIMULADO === '1' || config.simulado) {
@@ -84,7 +125,7 @@ export function createWorker(requestProvider: typeof fetch = fetch) {
       world = token ? await footballSource(token).load(now) : selectMatch(now, config);
     }
     return Response.json(compose(world, resolution, now, config), {
-      headers: { ...cors, 'Cache-Control': 'no-store' },
+      headers: noStore,
     });
   }
 

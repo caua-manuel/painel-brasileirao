@@ -22,6 +22,7 @@ Painel HUB75 com ESP32 para mostrar agenda do dia, resultados e tabela do Brasil
 
 2. Com o Worker em execução, confirme `200` em [128×64](http://localhost:8787/painel?w=128&h=64) e [64×32](http://localhost:8787/painel?w=64&h=32), e `400` em [96×48](http://localhost:8787/painel?w=96&h=48).
 3. Abra `simulator/index.html` no navegador e acrescente `?server=http://localhost:8787/painel` ao endereço, ou cole `http://localhost:8787/painel` no campo de URL. Troque **Tamanho do painel** para consultar a outra resolução. Com o campo vazio, a página roda a simulação local.
+4. Com `PANEL_KV` disponível e `PAINEL_ADMIN_TOKEN` configurado como segredo do Worker (ou no `.dev.vars` ignorado durante testes locais), abra `simulator/controle.html`. Informe a URL base do Worker, carregue a configuração atual e salve as alterações com a senha de administrador. O navegador guarda a senha na sessão da aba, vinculada ao endereço do servidor.
 
 ## Publicar o simulador no GitHub Pages
 

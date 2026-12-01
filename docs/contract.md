@@ -24,7 +24,7 @@ O corpo JSON cabe em 8 KiB (8.192 bytes). Sem telas com rolagem, o corpo tem men
 | `simulado` | Booleano. `true` força o uso do jogo simulado. O servidor também usa o jogo simulado quando falta a configuração do provedor real ou `MODO_SIMULADO=1`. | `false` |
 | `standby` | Booleano. Com `true`, o compositor devolve `telas: []` em qualquer modo e o firmware apaga o painel. | `false` |
 
-O `modo` no objeto principal informa o estado do servidor. `config.modo` informa a configuração solicitada. A resposta atual inclui sempre os valores padrão. `validarConfig` exige os seis campos e rejeita valores inválidos e chaves extras na entrada de configuração.
+O `modo` no objeto principal informa o estado do servidor. `config.modo` informa a configuração solicitada. O `GET /painel` usa a configuração gravada no KV quando disponível e aplica os valores padrão quando não há uma configuração válida. `validarConfig` exige os seis campos e rejeita valores inválidos e chaves extras na entrada de configuração.
 
 - `auto` mostra `ao_vivo` durante o jogo simulado. Fora dele, a rotação é `hoje`, `resultados` e `tabela`, conforme os dados disponíveis.
 - `so_ao_vivo` mostra `ao_vivo` durante o jogo. Sem jogo ao vivo, mostra apenas `hoje`, com a agenda ou a mensagem `SEM JOGO`.
@@ -32,6 +32,17 @@ O `modo` no objeto principal informa o estado do servidor. `config.modo` informa
 - `tela_fixa` mostra uma única tela por pelo menos 60.000 ms. A tabela mantém sua rolagem. No mundo simulado, `hoje` está disponível quando há jogo agendado, `resultados` após o encerramento e `tabela` em qualquer momento. Se faltar a tela escolhida, o compositor usa a rotação de `auto` e preserva `config.modo` como `tela_fixa` na resposta.
 
 Em `auto` e `so_ao_vivo`, `gol` tem prioridade quando ocorre e vem antes das demais telas.
+
+## Atualização por `POST /config`
+
+Envie os seis campos no corpo JSON, com `Content-Type: application/json` e o cabeçalho `Authorization` usando o esquema `Bearer` e o segredo `PAINEL_ADMIN_TOKEN` do Worker. O CORS permite `GET`, `POST` e `OPTIONS` com os cabeçalhos `Authorization` e `Content-Type`. O `GET /painel` é público e pode ser usado para carregar os valores atuais.
+
+| Resposta | Significado |
+| --- | --- |
+| `200` | Configuração gravada. O corpo contém `{ "config": { … } }`. |
+| `400` | JSON ou campos inválidos. O corpo contém `erro` e pode incluir a lista `erros` da validação. |
+| `401` | A senha de administrador está ausente ou incorreta, ou o Worker não tem o segredo configurado. |
+| `503` | O armazenamento da configuração está indisponível. |
 
 ## Campos de uma tela
 

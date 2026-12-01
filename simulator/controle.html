@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Controle do Painel Brasileirão</title>
+  <style>
+    :root { color-scheme: dark; font: 16px/1.5 system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #07090c; color: #e6ebf1; }
+    main { width: min(100% - 2rem, 40rem); margin: 2.5rem auto; }
+    h1 { margin: 1rem 0; font-size: clamp(1.5rem, 5vw, 2rem); }
+    a { color: #a8ceff; }
+    fieldset { min-width: 0; margin: 0 0 1rem; padding: 1rem; background: #0f141b; border: 1px solid #344054; border-radius: .6rem; }
+    legend { padding: 0 .4rem; font-weight: 650; }
+    label { display: grid; gap: .35rem; }
+    fieldset > label + label { margin-top: .9rem; }
+    input, select, button { font: inherit; color: inherit; }
+    input:not([type="checkbox"]), select { width: 100%; padding: .55rem .7rem; background: #080d14; border: 1px solid #55647a; border-radius: .4rem; }
+    :focus-visible { outline: 2px solid #a8ceff; outline-offset: 3px; }
+    .grid { display: grid; gap: .9rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .check { display: flex; align-items: center; gap: .5rem; margin-top: 1rem; }
+    input[type="checkbox"] { width: 1.15rem; height: 1.15rem; accent-color: #a8ceff; }
+    .actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+    button { padding: .55rem .85rem; border: 1px solid #63768f; border-radius: .4rem; background: #182331; cursor: pointer; }
+    button[type="submit"] { background: #a8ceff; border-color: #a8ceff; color: #091525; font-weight: 650; }
+    button:disabled { cursor: wait; opacity: .6; }
+    #status { min-height: 1.5em; color: #c7d5e4; }
+    #status[data-error] { color: #ffc2b9; }
+    @media (max-width: 31rem) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<main>
+  <a href="index.html">Simulador</a>
+  <h1>Controle do Painel Brasileirão</h1>
+  <form id="controle">
+    <fieldset>
+      <legend>Servidor</legend>
+      <label>URL do servidor
+        <input id="servidor" type="url" required placeholder="http://localhost:8787" spellcheck="false">
+      </label>
+      <label>Senha de administrador
+        <input id="senha" type="password" autocomplete="off" spellcheck="false">
+      </label>
+    </fieldset>
+    <fieldset>
+      <legend>Configuração do painel</legend>
+      <div class="grid">
+        <label>Modo
+          <select id="modo">
+            <option value="auto">Rotação automática</option>
+            <option value="so_ao_vivo">Só ao vivo</option>
+            <option value="so_tabela">Só tabela</option>
+            <option value="tela_fixa">Tela fixa</option>
+          </select>
+        </label>
+        <label>Tela fixa
+          <select id="tela_fixa">
+            <option value="hoje">Hoje</option>
+            <option value="resultados">Resultados</option>
+            <option value="tabela" selected>Tabela</option>
+          </select>
+        </label>
+        <label>Brilho (%)
+          <input id="brilho" type="number" min="5" max="100" step="any" value="55" required>
+        </label>
+        <label>Velocidade da rolagem (px/s)
+          <input id="rolagem_px_s" type="number" min="6" max="30" step="any" value="14" required>
+        </label>
+      </div>
+      <label class="check"><input id="simulado" type="checkbox"> Usar jogo simulado</label>
+      <label class="check"><input id="standby" type="checkbox"> Apagar o painel (standby)</label>
+    </fieldset>
+    <div class="actions">
+      <button id="carregar" type="button">Carregar configuração</button>
+      <button id="salvar" type="submit">Salvar configuração</button>
+    </div>
+    <p id="status" role="status" aria-live="polite"></p>
+  </form>
+</main>
+<script>
+  const byId = id => document.getElementById(id);
+  const server = byId('servidor');
+  const password = byId('senha');
+  const load = byId('carregar');
+  const save = byId('salvar');
+  const status = byId('status');
+  const serverKey = 'painel:servidor';
+
+  function recall(key) {
+    try { return sessionStorage.getItem(key) ?? ''; } catch { return ''; }
+  }
+
+  function remember(key, value) {
+    try { sessionStorage.setItem(key, value); } catch { /* O formulário funciona sem armazenamento. */ }
+  }
+
+  function endpoint(path) {
+    let url;
+    try { url = new URL(server.value); } catch { throw new Error('Informe a URL do servidor.'); }
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
+      throw new Error('Informe uma URL HTTP ou HTTPS sem credenciais.');
+    }
+    return new URL(path, url.origin);
+  }
+
+  function restorePassword() {
+    try { password.value = recall(`painel:senha:${endpoint('/').origin}`); } catch { password.value = ''; }
+  }
+
+  server.value = recall(serverKey);
+  restorePassword();
+  server.addEventListener('change', restorePassword);
+
+  function readForm() {
+    return {
+      modo: byId('modo').value,
+      tela_fixa: byId('tela_fixa').value,
+      brilho: byId('brilho').valueAsNumber,
+      rolagem_px_s: byId('rolagem_px_s').valueAsNumber,
+      simulado: byId('simulado').checked,
+      standby: byId('standby').checked,
+    };
+  }
+
+  function showConfig(config) {
+    if (!config || typeof config !== 'object') throw new Error('O servidor não devolveu a configuração.');
+    for (const [field, current] of Object.entries(readForm())) {
+      const control = byId(field);
+      if (typeof current === 'boolean') control.checked = config[field];
+      else control.value = config[field];
+    }
+  }
+
+  async function run(pending, task) {
+    load.disabled = save.disabled = true;
+    status.removeAttribute('data-error');
+    status.textContent = pending;
+    try {
+      status.textContent = await task();
+    } catch (error) {
+      status.setAttribute('data-error', '');
+      status.textContent = error instanceof TypeError ? 'Não foi possível conectar ao servidor.' : error.message;
+    } finally {
+      load.disabled = save.disabled = false;
+    }
+  }
+
+  load.addEventListener('click', () => run('Carregando…', async () => {
+    const url = endpoint('/painel?w=128&h=64');
+    const response = await fetch(url, { cache: 'no-store', redirect: 'error' });
+    if (!response.ok) throw new Error(`Falha ao carregar (HTTP ${response.status}).`);
+    showConfig((await response.json()).config);
+    remember(serverKey, url.origin);
+    return 'Configuração carregada.';
+  }));
+
+  byId('controle').addEventListener('submit', event => {
+    event.preventDefault();
+    return run('Salvando…', async () => {
+      const url = endpoint('/config');
+      const secret = password.value.trim();
+      if (!secret) throw new Error('Informe a senha de administrador.');
+      const response = await fetch(url, {
+        method: 'POST', redirect: 'error',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secret}` },
+        body: JSON.stringify(readForm()),
+      });
+      if (response.status === 401) throw new Error('Senha de administrador inválida.');
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.erros?.join(' ') || body.erro || `Falha ao salvar (HTTP ${response.status}).`);
+      showConfig(body.config);
+      remember(serverKey, url.origin);
+      remember(`painel:senha:${url.origin}`, secret);
+      return 'Configuração salva.';
+    });
+  });
+</script>
+</body>
+</html>
