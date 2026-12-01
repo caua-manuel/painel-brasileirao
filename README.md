@@ -4,7 +4,7 @@ Painel HUB75 com ESP32 para mostrar placar ao vivo, agenda do dia, resultados e 
 
 ## Rodar localmente
 
-1. Com Node.js 24, instale as dependências, rode as verificações e inicie o Worker:
+1. Use Node.js 24 para instalar as dependências, rodar as verificações e iniciar o Worker.
 
    ```sh
    cd server
@@ -23,7 +23,7 @@ Painel HUB75 com ESP32 para mostrar placar ao vivo, agenda do dia, resultados e 
 
 1. No repositório, abra **Settings > Pages > Source** e selecione **GitHub Actions**.
 2. Em **Actions > GitHub Pages**, execute **Run workflow** na branch `main`. Alterações em `simulator/` na `main` também disparam o deploy.
-3. Abra o endereço publicado exibido no deploy. Para usar o Worker local, acrescente `?server=http://localhost:8787/painel` e permita o acesso a `localhost` se o navegador solicitar.
+3. Abra o simulador publicado. Para usar o Worker local, acrescente `?server=http://localhost:8787/painel` e permita o acesso a `localhost` se o navegador solicitar. [Simulador no GitHub Pages](https://caua-manuel.github.io/painel-brasileirao/)
 
 Veja o [contrato v1](docs/contract.md), a [arquitetura](ARCHITECTURE.md), o [glossário](GLOSSARY.md) e os [tickets](docs/tickets.md).
 

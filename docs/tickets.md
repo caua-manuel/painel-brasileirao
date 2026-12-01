@@ -4,10 +4,12 @@ Cada item vira uma Issue do GitHub no repositório do projeto, com o rótulo `re
 Cada fatia é verificável sozinha. O Codex pega qualquer ticket cujos bloqueios estejam concluídos.
 
 ## 01 — Repositório, CI e simulador no ar
+[Issue #1 concluída](https://github.com/caua-manuel/painel-brasileirao/issues/1)
+
 **O que entrega:** repositório com a estrutura de `ARCHITECTURE.md`, `.gitignore` (inclui `.env` e `secrets.h`), varredura de chaves no CI e o simulador publicado no GitHub Pages.
 **Bloqueado por:** nenhum.
-- [ ] Abrir a URL do Pages mostra o simulador funcionando
-- [ ] CI falha se um arquivo contém algo parecido com chave de API
+- [x] Abrir a URL do Pages mostra o simulador funcionando
+- [x] CI falha se um arquivo contém algo parecido com chave de API
 
 ## 02 — Fixtures reais
 **O que entrega:** respostas reais gravadas (football-data matches e standings; API-Football `live=all` filtrado pela liga 71), anonimizadas, em `docs/fixtures/`, mais o script que as grava.
@@ -16,11 +18,13 @@ Cada fatia é verificável sozinha. O Codex pega qualquer ticket cujos bloqueios
 - [ ] Uma fixture de jogo encerrado e uma de jogo ao vivo
 
 ## 03 — Servidor mínimo com jogo simulado alimentando o simulador
+[Issue #2 concluída](https://github.com/caua-manuel/painel-brasileirao/issues/2)
+
 **O que entrega:** `GET /painel?w=&h=` devolve a lista de desenho de um jogo simulado, com CORS; o simulador lê dessa URL.
 **Bloqueado por:** 01.
-- [ ] `docs/contract.md` descreve o contrato v1
-- [ ] Snapshot do compositor para 128×64 e 64×32
-- [ ] Simulador no Pages mostra a resposta do servidor publicado ou local
+- [x] `docs/contract.md` descreve o contrato v1
+- [x] Snapshot do compositor para 128×64 e 64×32
+- [x] Simulador no Pages mostra a resposta do servidor publicado ou local
 
 ## 04 — Siglas, status e fuso
 **O que entrega:** modelo interno de jogo; tabela de siglas dos 20 times; mapeamento de status; conversão UTC → America/Sao_Paulo.
