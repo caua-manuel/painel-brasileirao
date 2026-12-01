@@ -11,6 +11,7 @@ export interface Match {
   homeScore: number | null;
   awayScore: number | null;
   minute: number | null;
+  lastUpdated?: string;
 }
 
 export interface Standing {

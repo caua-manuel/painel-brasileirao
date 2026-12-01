@@ -40,10 +40,12 @@ function normalizeMatch(value: unknown): Match {
   const homeScore = score(fullTime.home);
   const awayScore = score(fullTime.away);
   if (status === 'ENCERRADO' && (homeScore === null || awayScore === null)) return unexpected();
+  const lastUpdated = typeof match.lastUpdated === 'string' && Number.isFinite(Date.parse(match.lastUpdated))
+    ? match.lastUpdated : undefined;
 
   return {
     id: integer(match.id), utcDate, date: local.slice(0, 10), kickoff: local.slice(11, 16), status,
-    home: team(match.homeTeam), away: team(match.awayTeam), homeScore, awayScore, minute,
+    home: team(match.homeTeam), away: team(match.awayTeam), homeScore, awayScore, minute, lastUpdated,
   };
 }
 
@@ -138,8 +140,7 @@ export function createFootballData(auth: string, request: typeof fetch = fetch) 
   }
 
   return {
-    agenda(now: Date) {
-      const today = brasiliaDateTime(now).slice(0, 10);
+    agenda(now: Date, today = brasiliaDateTime(now).slice(0, 10)) {
       return query('matches', { dateFrom: today, dateTo: shiftDate(today, 2) }, body => jogosDaAgenda(body, today));
     },
     results(now: Date) {

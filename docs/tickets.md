@@ -42,9 +42,9 @@ Cada fatia é verificável sozinha. O Codex pega qualquer ticket cujos bloqueios
 ## 06 — Estados, agendador e cota
 **O que entrega:** máquina de estados, cron de 1 min e contador de cota (KV), com limite configurável (padrão 90).
 **Bloqueado por:** 05.
-- [ ] Teste que recusa a chamada 91
-- [ ] Teste de que `live=all` só é consultado em AO_VIVO
-- [ ] Escritas no KV só quando o dado muda
+- [x] Teste que recusa a chamada 91
+- [x] Teste de que o agendador aciona o provedor de ao vivo apenas em AO_VIVO, usando a implementação nula até o ticket 07
+- [x] Escritas dos dados no KV só quando o conteúdo muda
 
 ## 07 — Ao vivo real e efeito de gol
 **O que entrega:** adaptador API-Football `live=all` filtrado pela liga 71; tela ao vivo; efeito de gol quando o placar muda; fallback para football-data.

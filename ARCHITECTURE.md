@@ -41,13 +41,15 @@ Módulos do servidor (profundos, com interface pequena):
 | Estado | Entra quando | Sai quando | Consultas |
 |---|---|---|---|
 | SEM_JOGO | Não há jogo hoje (ou todos acabaram há > 15 min) | Chega 10 min antes do primeiro jogo | football-data: agenda 3×/dia (adiamentos), resultados e tabela 1×/dia. API-Football: 0 |
-| PRÉ_JOGO | 10 min antes do primeiro jogo do dia | Primeiro jogo vira 1T | football-data: agenda 1× por entrada. API-Football: 0 |
-| AO_VIVO | Algum jogo em 1T, INT ou 2T | Todos os jogos de hoje ENCERRADO ou ADIADO | API-Football `live=all` a cada N min, onde N = máx(2, minutos de jogo restantes ÷ cota restante); football-data só se API-Football falhar |
-| PÓS_JOGO | Último jogo encerrou | 15 min depois | football-data: resultados e tabela 1× a cada 5 min (máx. 3×) |
+| PRÉ_JOGO | 10 min antes do próximo jogo | Chega o horário previsto ou aparece status 1T, INT ou 2T | football-data: agenda 1× por entrada. API-Football: 0 |
+| AO_VIVO | Chega o horário previsto mesmo com status AGENDADO ou aparece 1T, INT ou 2T | Todos os jogos do dia ENCERRADO ou ADIADO. Se um jogo passar de 3h30 após o início previsto, reconsulta a agenda e sai de AO_VIVO caso já não haja outro jogo elegível | football-data: agenda a cada 2 min a partir do horário previsto enquanto o status estiver AGENDADO, mesmo após 30 min, mantendo a partida na tela `hoje`. Com o provedor ao vivo ainda nulo, mantém essa frequência para observar o fim. No ticket 07, API-Football `live=all` entra a cada N min, onde N = máx(2, minutos de jogo restantes ÷ cota restante), com arredondamento para cima. |
+| PÓS_JOGO | Primeira observação de que todos os jogos do dia estão ENCERRADO ou ADIADO. O cron guarda o instante no KV e usa a hora de atualização do último término conhecido quando o provedor informa o horário de todos e ele é anterior à observação | 15 min após esse marco | football-data: resultados e tabela a cada 5 min (máx. 3× durante o estado), com uma última consulta na saída para SEM_JOGO |
 
 Orçamento: com 90 consultas e um bloco de jogos de ~5,5 h (330 min), N ≈ 3,7 min. Com um jogo isolado de ~110 min, N ≈ 2 min (piso do cron). A cota restante é lida do KV a cada ciclo.
 
 Os resultados recentes incluem partidas `FINISHED` de hoje menos 7 até hoje, inclusive, em datas de Brasília. A consulta em UTC cobre também o dia seguinte para incluir os jogos da noite e aplica o limite final exclusivo. O servidor filtra pelo dia de Brasília, ordena do mais recente para o mais antigo e guarda até 10 partidas. O painel 128×64 mostra até duas páginas de cinco resultados. A atualização é diária fora de jogos e ocorre a cada 5 minutos no PÓS_JOGO, até três vezes.
+
+O cron consulta a agenda nos blocos de 00h, 08h e 16h de Brasília em SEM_JOGO e segue o dia da partida quando ela atravessa a meia-noite. Grava os dados de agenda, resultados e tabela no KV só quando o conteúdo muda. Uma chave separada guarda o horário da última consulta, a cadência e o início do pós-jogo. A cota diária `COTA_API_FOOTBALL` tem padrão de 90 e vira à meia-noite UTC. O cron terá uma única origem de consultas ao vivo quando o adaptador for implementado.
 
 ## 3. Contrato JSON servidor → ESP32 (versão 1)
 
