@@ -40,12 +40,14 @@ Módulos do servidor (profundos, com interface pequena):
 
 | Estado | Entra quando | Sai quando | Consultas |
 |---|---|---|---|
-| SEM_JOGO | Não há jogo hoje (ou todos acabaram há > 15 min) | Chega 10 min antes do primeiro jogo | football-data: agenda 3×/dia (adiamentos), tabela 1×/dia. API-Football: 0 |
+| SEM_JOGO | Não há jogo hoje (ou todos acabaram há > 15 min) | Chega 10 min antes do primeiro jogo | football-data: agenda 3×/dia (adiamentos), resultados e tabela 1×/dia. API-Football: 0 |
 | PRÉ_JOGO | 10 min antes do primeiro jogo do dia | Primeiro jogo vira 1T | football-data: agenda 1× por entrada. API-Football: 0 |
 | AO_VIVO | Algum jogo em 1T, INT ou 2T | Todos os jogos de hoje ENCERRADO ou ADIADO | API-Football `live=all` a cada N min, onde N = máx(2, minutos de jogo restantes ÷ cota restante); football-data só se API-Football falhar |
 | PÓS_JOGO | Último jogo encerrou | 15 min depois | football-data: resultados e tabela 1× a cada 5 min (máx. 3×) |
 
 Orçamento: com 90 consultas e um bloco de jogos de ~5,5 h (330 min), N ≈ 3,7 min. Com um jogo isolado de ~110 min, N ≈ 2 min (piso do cron). A cota restante é lida do KV a cada ciclo.
+
+Os resultados recentes incluem partidas `FINISHED` de hoje menos 7 até hoje, inclusive, em datas de Brasília. A consulta em UTC cobre também o dia seguinte para incluir os jogos da noite e aplica o limite final exclusivo. O servidor filtra pelo dia de Brasília, ordena do mais recente para o mais antigo e guarda até 10 partidas. O painel 128×64 mostra até duas páginas de cinco resultados. A atualização é diária fora de jogos e ocorre a cada 5 minutos no PÓS_JOGO, até três vezes.
 
 ## 3. Contrato JSON servidor → ESP32 (versão 1)
 

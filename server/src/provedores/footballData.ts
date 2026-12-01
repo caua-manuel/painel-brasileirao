@@ -1,7 +1,7 @@
 import type { Match, Standing } from '../match';
 import { teamAbbreviation } from '../siglas';
 import { footballDataStatus } from '../status';
-import { brasiliaDateTime } from '../tempo';
+import { brasiliaDateTime, shiftDate } from '../tempo';
 
 function unexpected(): never {
   throw new Error('Resposta da football-data com formato inesperado.');
@@ -80,4 +80,76 @@ export function tabela(body: unknown): Standing[] {
     return unexpected();
   }
   return rows;
+}
+
+type QueryError = { ok: false; error: 'rate_limit' | 'http' | 'invalid_body' | 'timeout' | 'network'; status?: number };
+export type QueryResult<T> = { ok: true; data: T } | QueryError;
+export type FootballData = ReturnType<typeof createFootballData>;
+
+export function createFootballData(auth: string, request: typeof fetch = fetch) {
+  const base = 'https://api.football-data.org/v4/competitions/BSA/';
+  let starts: number[] = [];
+  let retryAt = 0;
+
+  async function query<T>(path: string, params: Record<string, string>, decode: (body: unknown) => T): Promise<QueryResult<T>> {
+    const now = Date.now();
+    starts = starts.filter(start => now - start < 60_000);
+    if (starts.length >= 10 || now < retryAt) return { ok: false, error: 'rate_limit' };
+    starts.push(now);
+
+    const url = new URL(path, base);
+    url.search = new URLSearchParams(params).toString();
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<QueryError>(resolve => {
+      timer = setTimeout(() => {
+        resolve({ ok: false, error: 'timeout' });
+        controller.abort();
+      }, 5000);
+    });
+
+    async function read(): Promise<QueryResult<T>> {
+      let response: Response;
+      try {
+        response = await request(url, { headers: { 'X-Auth-Token': auth }, signal: controller.signal, redirect: 'error' });
+      } catch {
+        return { ok: false, error: 'network' };
+      }
+      if (response.status === 429) {
+        const retryAfter = response.headers.get('Retry-After') ?? response.headers.get('X-RequestCounter-Reset');
+        const receivedAt = Date.now();
+        retryAt = retryAfter && /^\d+$/.test(retryAfter) ? receivedAt + Number(retryAfter) * 1000
+          : Math.max(receivedAt + 60_000, Date.parse(retryAfter ?? '') || 0);
+        return { ok: false, error: 'rate_limit', status: 429 };
+      }
+      if (!response.ok) return { ok: false, error: 'http', status: response.status };
+      try {
+        return { ok: true, data: decode(await response.json()) };
+      } catch {
+        return { ok: false, error: 'invalid_body' };
+      }
+    }
+
+    try {
+      return await Promise.race([timeout, read()]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  return {
+    agenda(now: Date) {
+      const today = brasiliaDateTime(now).slice(0, 10);
+      return query('matches', { dateFrom: today, dateTo: shiftDate(today, 2) }, body => jogosDaAgenda(body, today));
+    },
+    results(now: Date) {
+      const today = brasiliaDateTime(now).slice(0, 10);
+      const firstDay = shiftDate(today, -7);
+      return query('matches', { dateFrom: firstDay, dateTo: shiftDate(today, 2), status: 'FINISHED' }, body =>
+        resultadosRecentes(body).filter(match => match.date >= firstDay && match.date <= today).slice(0, 10));
+    },
+    standings() {
+      return query('standings', {}, tabela);
+    },
+  };
 }

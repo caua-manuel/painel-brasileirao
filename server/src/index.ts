@@ -1,6 +1,9 @@
 import { compose } from './compositor';
 import { DEFAULT_CONFIG, type Config } from './config';
+import type { World } from './mundo';
+import { createFootballData, type FootballData, type QueryResult } from './provedores/footballData';
 import { simulate, type SimulatedMatch } from './simulado';
+import { brasiliaDateTime } from './tempo';
 import type { Resolution } from './types';
 
 const cors = { 'Access-Control-Allow-Origin': '*' };
@@ -9,8 +12,41 @@ export function selectMatch(now: Date, config: Config, loadRealMatch?: (now: Dat
   return config.simulado || !loadRealMatch ? simulate(now) : loadRealMatch(now);
 }
 
-export default {
-  fetch(request: Request): Response {
+interface Env {
+  MODO_SIMULADO?: string;
+  FOOTBALL_DATA_TOKEN?: string;
+}
+
+function daily<T>() {
+  let record: { day: string; data?: T } | undefined;
+  return async (day: string, query: () => Promise<QueryResult<T>>): Promise<T | undefined> => {
+    if (record?.day === day) return record.data;
+    const entry = { day, data: undefined as T | undefined };
+    record = entry;
+    const result = await query();
+    if (result.ok) entry.data = result.data;
+    return entry.data;
+  };
+}
+
+function realSource(provider: FootballData) {
+  const results = daily<World['results']>();
+  const standings = daily<World['standings']>();
+  return async (now: Date): Promise<World> => {
+    const today = brasiliaDateTime(now).slice(0, 10);
+    const [agenda, recent, table] = await Promise.all([
+      provider.agenda(now), results(today, () => provider.results(now)), standings(today, provider.standings),
+    ]);
+    return {
+      mode: 'sem_jogo', agenda: agenda.ok ? agenda.data.filter(match => match.status === 'AGENDADO') : [],
+      results: recent ?? [], standings: table ?? [],
+    };
+  };
+}
+
+export function createWorker(requestProvider: typeof fetch = fetch) {
+  let real: { token: string; load: ReturnType<typeof realSource> } | undefined;
+  async function fetchPanel(request: Request, env: Env = {}): Promise<Response> {
     const url = new URL(request.url);
     if (request.method !== 'GET') return new Response(null, { status: 405, headers: { ...cors, Allow: 'GET' } });
     if (url.pathname === '/') return new Response('Football data provided by the Football-Data.org API.');
@@ -26,8 +62,19 @@ export default {
 
     const now = new Date();
     const config = DEFAULT_CONFIG;
-    return Response.json(compose(selectMatch(now, config), resolution, now, config), {
+    const token = env.FOOTBALL_DATA_TOKEN;
+    let world: World | SimulatedMatch;
+    if (env.MODO_SIMULADO === '1' || config.simulado || !token) {
+      world = selectMatch(now, config);
+    } else {
+      if (real?.token !== token) real = { token, load: realSource(createFootballData(token, requestProvider)) };
+      world = await real.load(now);
+    }
+    return Response.json(compose(world, resolution, now, config), {
       headers: { ...cors, 'Cache-Control': 'no-store' },
     });
-  },
-};
+  }
+  return { fetch: fetchPanel };
+}
+
+export default createWorker();

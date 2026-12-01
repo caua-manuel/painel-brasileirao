@@ -54,7 +54,7 @@ describe('GET /painel', () => {
     const now = new Date('2026-12-02T00:00:20Z');
     vi.useFakeTimers({ now });
     try {
-      const response = worker.fetch(request(`?w=${width}&h=${height}`));
+      const response = await worker.fetch(request(`?w=${width}&h=${height}`));
       expect(response.status).toBe(200);
       expect(response.headers.get('access-control-allow-origin')).toBe('*');
       expect(response.headers.get('cache-control')).toBe('no-store');
@@ -65,7 +65,7 @@ describe('GET /painel', () => {
   });
 
   it.each(['', '?w=96&h=48', '?w=128&h=32', '?w=128.0&h=64'])('responde 400 para %s', async query => {
-    const response = worker.fetch(request(query));
+    const response = await worker.fetch(request(query));
     expect(response.status).toBe(400);
     expect(await response.json()).toHaveProperty('erro');
   });

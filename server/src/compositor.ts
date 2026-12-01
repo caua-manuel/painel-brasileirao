@@ -1,5 +1,7 @@
 import { DEFAULT_CONFIG, type Config } from './config';
+import type { World } from './mundo';
 import type { SimulatedMatch } from './simulado';
+import { brasiliaDateTime } from './tempo';
 import type { Color, DrawCommand, DrawList, FontSize, Resolution, Screen } from './types';
 
 const colors = {
@@ -12,12 +14,26 @@ const textWidth = (value: string, size: FontSize = 1) => (value.length * 6 - 1) 
 const text = (x: number, y: number, value: string | number, color: Color, size: FontSize = 1): DrawCommand =>
   ['text', x, y, String(value).toUpperCase(), color, size];
 
-const brasiliaTime = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',
-  hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', timeZoneName: 'longOffset',
-});
+const simulatedStandings = teams.map((team, index) => ({
+  team, position: index + 1, playedGames: 37, points: 72 - index * 3 - Math.max(0, index - 12),
+}));
 
-export function compose(match: SimulatedMatch, [width, height]: Resolution, now: Date, config: Config = DEFAULT_CONFIG): DrawList {
+function simulatedWorld(match: SimulatedMatch): World {
+  return {
+    mode: match.mode, goal: match.goal,
+    live: match.mode === 'ao_vivo' ? match : undefined,
+    agenda: match.status === 'AGENDADO' ? [match] : [],
+    results: match.status === 'ENCERRADO' ? [match] : [],
+    standings: simulatedStandings,
+  };
+}
+
+function pages<T>(rows: T[], size: number): T[][] {
+  return Array.from({ length: Math.ceil(rows.length / size) }, (_, index) => rows.slice(index * size, (index + 1) * size));
+}
+
+export function compose(input: SimulatedMatch | World, [width, height]: Resolution, now: Date, config: Config = DEFAULT_CONFIG): DrawList {
+  const world = 'agenda' in input ? input : simulatedWorld(input);
   const wide = width === 128;
   const center = (value: string, size: FontSize = 1) => Math.floor((width - textWidth(value, size)) / 2);
   const header = (title: string, color: Color, right?: string): DrawCommand[] => {
@@ -34,7 +50,7 @@ export function compose(match: SimulatedMatch, [width, height]: Resolution, now:
     ] };
   }
 
-  function liveScreen(): Screen {
+  function liveScreen(match: SimulatedMatch): Screen {
     const color = match.status === 'INT' ? colors.yellow : colors.green;
     const minute = match.status === 'INT' ? 'INTERVALO' : `${match.minute}'`;
     const teamSize = wide ? 2 : 1;
@@ -55,28 +71,33 @@ export function compose(match: SimulatedMatch, [width, height]: Resolution, now:
     ] };
   }
 
-  function todayScreen(): Screen {
-    if (match.status !== 'AGENDADO') {
+  function todayScreen(matches: World['agenda']): Screen {
+    if (!matches.length) {
       return { id: 'hoje', dur_ms: 5000, cmds: [
         ...header('HOJE', colors.gold), text(2, wide ? 11 : 0, 'SEM JOGO', colors.gray),
       ] };
     }
-    const cmds = wide ? [
-      ...header('HOJE', colors.gold), text(2, 11, match.kickoff, colors.gold),
-      text(34, 11, match.home, colors.white), text(55, 11, 'X', colors.gray), text(64, 11, match.away, colors.white),
-    ] : [text(1, 0, match.kickoff, colors.gold), text(1, 8, `${match.home} X ${match.away}`, colors.white)];
+    const cmds = [...header('HOJE', colors.gold), ...matches.flatMap((match, index) => {
+      const y = wide ? 11 + index * 10 : index * 16;
+      return wide ? [
+        text(2, y, match.kickoff, colors.gold), text(34, y, match.home, colors.white),
+        text(55, y, 'X', colors.gray), text(64, y, match.away, colors.white),
+      ] : [text(1, y, match.kickoff, colors.gold), text(1, y + 8, `${match.home} X ${match.away}`, colors.white)];
+    })];
     return { id: 'hoje', dur_ms: 5000, cmds };
   }
 
-  function resultsScreen(): Screen {
-    const y = wide ? 11 : 0;
-    const cmds = [
-      ...header('RESULTADOS', colors.blue),
-      text(wide ? 2 : 1, y, match.home, colors.white), text(wide ? 26 : 22, y, match.homeScore, colors.gray),
-      text(wide ? 36 : 28, y, 'X', colors.gray), text(wide ? 46 : 34, y, match.awayScore, colors.gray),
-      text(wide ? 58 : 41, y, match.away, colors.white),
-    ];
-    if (wide) cmds.push(text(width - 2 - textWidth('FIM'), y, 'FIM', colors.gray));
+  function resultsScreen(matches: World['results']): Screen {
+    const cmds = [...header('RESULTADOS', colors.blue), ...matches.flatMap((match, index) => {
+      const y = wide ? 11 + index * 10 : index * 8;
+      const row = [
+        text(wide ? 2 : 0, y, match.home, colors.white), text(wide ? 26 : 17, y, match.homeScore ?? '-', colors.gray),
+        text(wide ? 39 : 29, y, 'X', colors.gray), text(wide ? 48 : 35, y, match.awayScore ?? '-', colors.gray),
+        text(wide ? 63 : 47, y, match.away, colors.white),
+      ];
+      if (wide) row.push(text(width - 2 - textWidth('FIM'), y, 'FIM', colors.gray));
+      return row;
+    })];
     return { id: 'resultados', dur_ms: 5000, cmds };
   }
 
@@ -84,18 +105,17 @@ export function compose(match: SimulatedMatch, [width, height]: Resolution, now:
     const area_y = wide ? 10 : 0;
     const area_h = height - area_y;
     const rowHeight = wide ? 10 : 8;
-    const altura = teams.length * rowHeight;
+    const altura = world.standings.length * rowHeight;
     const px_s = config.rolagem_px_s;
     const pausa_ms = 2000;
-    const cmds = teams.flatMap((team, index) => {
+    const cmds = world.standings.flatMap(({ team, position, points, playedGames }, index) => {
       const y = area_y + index * rowHeight + Math.floor((rowHeight - 7) / 2);
-      const color = index < 4 ? colors.green : index >= 16 ? colors.red : colors.white;
-      const position = String(index + 1).padStart(2, ' ');
-      const points = 72 - index * 3 - Math.max(0, index - 12);
+      const color = position <= 4 ? colors.green : position >= 17 ? colors.red : colors.white;
+      const label = String(position).padStart(2, ' ');
       return wide ? [
-        text(2, y, position, color), text(18, y, team, colors.white),
-        text(60, y, String(points).padStart(3, ' '), colors.gold), text(100, y, 37, colors.gray),
-      ] : [text(1, y, position, color), text(15, y, team, colors.white), text(40, y, points, colors.gold)];
+        text(2, y, label, color), text(18, y, team, colors.white),
+        text(60, y, String(points).padStart(3, ' '), colors.gold), text(100, y, playedGames, colors.gray),
+      ] : [text(1, y, label, color), text(15, y, team, colors.white), text(40, y, points, colors.gold)];
     });
     return {
       id: 'tabela', dur_ms: 2 * pausa_ms + Math.ceil((altura - area_h) * 1000 / px_s),
@@ -105,32 +125,34 @@ export function compose(match: SimulatedMatch, [width, height]: Resolution, now:
 
   function fixedScreen(): Screen | undefined {
     switch (config.tela_fixa) {
-      case 'tabela': return tableScreen();
-      case 'hoje': return match.status === 'AGENDADO' ? todayScreen() : undefined;
-      case 'resultados': return match.status === 'ENCERRADO' ? resultsScreen() : undefined;
+      case 'tabela': return world.standings.length ? tableScreen() : undefined;
+      case 'hoje': return world.agenda.length ? todayScreen(world.agenda.slice(0, wide ? 5 : 2)) : undefined;
+      case 'resultados': return world.results.length ? resultsScreen(world.results.slice(0, wide ? 5 : 4)) : undefined;
     }
   }
 
   function selectScreens(): Screen[] {
     if (config.standby) return [];
-    if (config.modo === 'so_tabela') return [tableScreen()];
+    const table = world.standings.length ? [tableScreen()] : [];
+    if (config.modo === 'so_tabela') return table;
     if (config.modo === 'tela_fixa') {
       const screen = fixedScreen();
       if (screen) return [{ ...screen, dur_ms: Math.max(fixedScreenDurationMs, screen.dur_ms) }];
     }
 
-    if (config.modo === 'so_ao_vivo' && match.mode !== 'ao_vivo') return [todayScreen()];
-    const telas = match.goal ? [goalScreen(match.goal)] : [];
-    if (match.mode === 'ao_vivo') return [...telas, liveScreen()];
-    const overview = match.status === 'AGENDADO' ? todayScreen() : resultsScreen();
-    return [...telas, overview, tableScreen()];
+    const agenda = pages(world.agenda, wide ? 5 : 2).map(todayScreen);
+    if (config.modo === 'so_ao_vivo' && !world.live) return agenda.length ? agenda : [todayScreen([])];
+    const telas = world.goal ? [goalScreen(world.goal)] : [];
+    if (world.live) return [...telas, liveScreen(world.live), ...agenda];
+    const results = pages(world.results, wide ? 5 : 4).map(resultsScreen);
+    if (!agenda.length && !results.length) agenda.push(todayScreen([]));
+    return [...telas, ...agenda, ...results, ...table];
   }
 
-  const date = Object.fromEntries(brasiliaTime.formatToParts(now).map(part => [part.type, part.value]));
   return {
     schema: 1,
-    gerado_em: `${date.year}-${date.month}-${date.day}T${date.hour}:${date.minute}:${date.second}${date.timeZoneName.slice(3) || '+00:00'}`,
-    modo: match.mode,
+    gerado_em: brasiliaDateTime(now),
+    modo: world.mode,
     proxima_consulta_s: 20,
     config,
     telas: selectScreens(),

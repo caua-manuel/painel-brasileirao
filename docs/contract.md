@@ -21,12 +21,12 @@ O corpo JSON cabe em 8 KiB (8.192 bytes). Sem telas com rolagem, o corpo tem men
 | `tela_fixa` | `hoje`, `resultados` ou `tabela`. Seleciona a tela quando `config.modo` é `tela_fixa`. | `tabela` |
 | `brilho` | Número de 5 a 100, inclusive. O firmware aplica esse percentual de brilho. | `55` |
 | `rolagem_px_s` | Número de 6 a 30, inclusive. O compositor usa essa velocidade em pixels por segundo na tabela. | `14` |
-| `simulado` | Booleano. `true` força o uso do jogo simulado. O servidor também usa o jogo simulado enquanto ele for a única fonte disponível. | `false` |
+| `simulado` | Booleano. `true` força o uso do jogo simulado. O servidor também usa o jogo simulado quando falta a configuração do provedor real ou `MODO_SIMULADO=1`. | `false` |
 | `standby` | Booleano. Com `true`, o compositor devolve `telas: []` em qualquer modo e o firmware apaga o painel. | `false` |
 
 O `modo` no objeto principal informa o estado do servidor. `config.modo` informa a configuração solicitada. A resposta atual inclui sempre os valores padrão. `validarConfig` exige os seis campos e rejeita valores inválidos e chaves extras na entrada de configuração.
 
-- `auto` mantém a rotação atual. Durante o jogo simulado, mostra `ao_vivo`. Fora dele, mostra `hoje` ou `resultados`, seguido de `tabela`.
+- `auto` mostra `ao_vivo` durante o jogo simulado. Fora dele, a rotação é `hoje`, `resultados` e `tabela`, conforme os dados disponíveis.
 - `so_ao_vivo` mostra `ao_vivo` durante o jogo. Sem jogo ao vivo, mostra apenas `hoje`, com a agenda ou a mensagem `SEM JOGO`.
 - `so_tabela` mostra apenas `tabela`, inclusive durante um jogo.
 - `tela_fixa` mostra uma única tela por pelo menos 60.000 ms. A tabela mantém sua rolagem. No mundo simulado, `hoje` está disponível quando há jogo agendado, `resultados` após o encerramento e `tabela` em qualquer momento. Se faltar a tela escolhida, o compositor usa a rotação de `auto` e preserva `config.modo` como `tela_fixa` na resposta.

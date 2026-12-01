@@ -35,9 +35,9 @@ Cada fatia é verificável sozinha. O Codex pega qualquer ticket cujos bloqueios
 ## 05 — Agenda, resultados e tabela reais nas telas
 **O que entrega:** adaptador football-data; telas hoje, resultados e tabela (os 20 times, com rolagem) com dados das fixtures.
 **Bloqueado por:** 03, 04.
-- [ ] Tratamento de timeout, `429` e corpo inesperado, com teste
-- [ ] A tabela mostra todos os times e a lista de desenho respeita o contrato de rolagem
-- [ ] Atribuição "Football data provided by the Football-Data.org API" na página raiz e no README
+- [x] Tratamento de timeout, `429` e corpo inesperado, com teste
+- [x] A tabela mostra todos os times e a lista de desenho respeita o contrato de rolagem
+- [x] Atribuição "Football data provided by the Football-Data.org API" na página raiz e no README
 
 ## 06 — Estados, agendador e cota
 **O que entrega:** máquina de estados, cron de 1 min e contador de cota (KV), com limite configurável (padrão 90).

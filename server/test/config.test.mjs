@@ -95,7 +95,7 @@ describe.each(resolutions)('config no painel $resolution', ({ resolution }) => {
 
   it('GET /painel devolve a configuração padrão no schema 1', async () => {
     const [width, height] = resolution;
-    const response = worker.fetch(new Request(`http://localhost/painel?w=${width}&h=${height}`));
+    const response = await worker.fetch(new Request(`http://localhost/painel?w=${width}&h=${height}`));
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ schema: 1, config: {
       modo: 'auto', tela_fixa: 'tabela', brilho: 55, rolagem_px_s: 14, simulado: false, standby: false,
