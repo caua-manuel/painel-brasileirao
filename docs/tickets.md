@@ -29,8 +29,8 @@ Cada fatia é verificável sozinha. O Codex pega qualquer ticket cujos bloqueios
 ## 04 — Siglas, status e fuso
 **O que entrega:** modelo interno de jogo; tabela de siglas dos 20 times; mapeamento de status; conversão UTC → America/Sao_Paulo.
 **Bloqueado por:** 02.
-- [ ] Teste falha se aparecer time sem sigla
-- [ ] Jogo das 21h (00:00Z do dia seguinte) cai no dia certo
+- [x] Teste falha se aparecer time sem sigla
+- [x] Jogo das 21h (00:00Z do dia seguinte) cai no dia certo
 
 ## 05 — Agenda, resultados e tabela reais nas telas
 **O que entrega:** adaptador football-data; telas hoje, resultados e tabela (os 20 times, com rolagem) com dados das fixtures.
