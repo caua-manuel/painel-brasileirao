@@ -1,0 +1,30 @@
+# Painel LED do Brasileirão
+
+Painel HUB75 com ESP32 para mostrar placar ao vivo, agenda do dia, resultados e tabela do Brasileirão. Nesta etapa, o Worker e o simulador usam dados fictícios.
+
+## Rodar localmente
+
+1. Com Node.js 24, instale as dependências, rode as verificações e inicie o Worker:
+
+   ```sh
+   cd server
+   npm install
+   npm test
+   npm run typecheck
+   npm run dev
+   ```
+
+   No PowerShell, use `npm.cmd` se a política de execução bloquear `npm.ps1`.
+
+2. Com o Worker em execução, confirme `200` em [128×64](http://localhost:8787/painel?w=128&h=64) e [64×32](http://localhost:8787/painel?w=64&h=32), e `400` em [96×48](http://localhost:8787/painel?w=96&h=48).
+3. Abra `simulator/index.html` no navegador e acrescente `?server=http://localhost:8787/painel` ao endereço, ou cole `http://localhost:8787/painel` no campo de URL. Troque **Tamanho do painel** para consultar a outra resolução. Com o campo vazio, a página roda a simulação local.
+
+## Publicar o simulador no GitHub Pages
+
+1. No repositório, abra **Settings > Pages > Source** e selecione **GitHub Actions**.
+2. Em **Actions > GitHub Pages**, execute **Run workflow** na branch `main`. Alterações em `simulator/` na `main` também disparam o deploy.
+3. Abra o endereço publicado exibido no deploy. Para usar o Worker local, acrescente `?server=http://localhost:8787/painel` e permita o acesso a `localhost` se o navegador solicitar.
+
+Veja o [contrato v1](docs/contract.md), a [arquitetura](ARCHITECTURE.md), o [glossário](GLOSSARY.md) e os [tickets](docs/tickets.md).
+
+Football data provided by the Football-Data.org API.

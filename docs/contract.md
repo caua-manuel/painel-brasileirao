@@ -1,0 +1,105 @@
+# Contrato v1 da lista de desenho
+
+`GET /painel?w=128&h=64` e `GET /painel?w=64&h=32` devolvem `200` com JSON UTF-8. Se a resolução estiver ausente ou for diferente dessas duas combinações, o servidor devolve `400` com um objeto `{ "erro": "..." }`. A rota libera CORS com `Access-Control-Allow-Origin: *` e sinaliza `Cache-Control: no-store` nas respostas bem-sucedidas.
+
+O corpo JSON cabe em 8 KiB (8.192 bytes). Os tipos estão em [`server/src/types.ts`](../server/src/types.ts) e a especificação arquitetural na [seção 3 de `ARCHITECTURE.md`](../ARCHITECTURE.md#3-contrato-json-servidor--esp32-versão-1).
+
+| Campo | Tipo e significado |
+| --- | --- |
+| `schema` | Inteiro `1`. Uma mudança de contrato exige atualizar a versão, a documentação e os testes juntos. |
+| `gerado_em` | Data e hora de geração em ISO 8601, com o deslocamento de `America/Sao_Paulo`. |
+| `modo` | Estado do servidor em minúsculas: `sem_jogo`, `pre_jogo`, `ao_vivo` ou `pos_jogo`. |
+| `proxima_consulta_s` | Intervalo em segundos até a próxima consulta. O Worker simulado retorna `20`. |
+| `telas` | Lista ordenada de telas. Comece pela primeira e avance após `dur_ms`, voltando ao início depois da última. |
+
+## Campos de uma tela
+
+| Campo | Tipo e significado |
+| --- | --- |
+| `id` | `gol`, `ao_vivo`, `hoje`, `resultados` ou `tabela`. Um ID pode se repetir quando há várias páginas do mesmo tipo. |
+| `dur_ms` | Duração em milissegundos. |
+| `cmds` | Comandos de desenho, executados em ordem. |
+| `fixos` | Lista opcional de comandos desenhados por cima de `cmds`, sem deslocamento. |
+| `rolagem` | Objeto opcional com os parâmetros da rolagem vertical. |
+| `piscar` | Booleano opcional. `true` começa no brilho configurado e alterna entre 100% e 25% desse brilho a cada 250 ms. A tela de `gol`, quando presente, vem primeiro e dura 3.000 ms. |
+
+## Comandos e limites
+
+- `["rect", x, y, w, h, "#RRGGBB"]` preenche um retângulo de `w` por `h` pixels. `[x, y]` é o canto superior esquerdo.
+- `["text", x, y, "TEXTO", "#RRGGBB", tamanho]` desenha texto ASCII em maiúsculas e sem acentos. O canto superior esquerdo do primeiro glifo fica em `[x, y]`. A fonte tem glifos de 5×7 e avanço de 6 pixels. As medidas são multiplicadas pelo `tamanho`, que pode ser `1`, `2` ou `3`.
+- As coordenadas e dimensões são inteiros em pixels. A origem `(0, 0)` fica no canto superior esquerdo. `x` cresce para a direita e `y`, para baixo. Recorte os pixels fora da área de desenho.
+- A tela pode conter até 120 comandos, somando `cmds` e `fixos`.
+
+## Rolagem vertical
+
+O objeto `rolagem` tem `area_y` (início da área visível), `area_h` (altura visível), `altura` (altura total do conteúdo), `px_s` (velocidade em pixels por segundo) e `pausa_ms` (duração de cada pausa, em milissegundos). O compositor já posiciona os comandos de rolagem a partir de `area_y`.
+
+Mantenha a posição inicial por `pausa_ms`. Depois, subtraia de `y` o deslocamento `floor((tempo_ms - pausa_ms) × px_s / 1000)`, limitado ao intervalo entre `0` e `max(0, altura - area_h)`. Recorte os `cmds` no intervalo vertical `[area_y, area_y + area_h)`, com o fim exclusivo. Ao atingir o último deslocamento, mantenha-o por `pausa_ms`. Desenhe `fixos` por cima usando as coordenadas originais. O servidor calcula `dur_ms` como `2 × pausa_ms + ceil(max(0, altura - area_h) × 1000 / px_s)`.
+
+## Mapeamento de status
+
+O status pertence ao modelo interno de jogo. O cliente recebe a lista de desenho que o compositor gera a partir desse modelo. O mapeamento abaixo define o que os adaptadores de provedores devem produzir.
+
+| Interno | football-data | API-Football (`status.short`) |
+| --- | --- | --- |
+| `AGENDADO` | `SCHEDULED`, `TIMED` | `NS`, `TBD` |
+| `1T` | `IN_PLAY` com minuto ≤ 45 | `1H` |
+| `INT` | `PAUSED` | `HT` |
+| `2T` | `IN_PLAY` com minuto > 45 | `2H` |
+| `ENCERRADO` | `FINISHED`, `AWARDED` | `FT` |
+| `ADIADO` | `POSTPONED`, `SUSPENDED`, `CANCELLED` | `PST`, `SUSP`, `CANC`, `ABD` |
+
+Os provedores usam UTC. O servidor converte para `America/Sao_Paulo` e consulta o intervalo de hoje até amanhã para cobrir jogos da noite que caem no dia seguinte em UTC.
+
+## Respostas reais do Worker simulado
+
+As duas consultas abaixo foram feitas no mesmo segundo do jogo simulado entre BOT e BAH. O placar, o minuto e as telas variam ao longo do ciclo de dois minutos. Uma resposta só inclui o efeito de gol se for gerada na janela de três segundos após o gol simulado.
+
+### `GET /painel?w=128&h=64`
+
+```json
+{
+  "schema": 1,
+  "gerado_em": "2026-12-01T12:34:27-03:00",
+  "modo": "ao_vivo",
+  "proxima_consulta_s": 20,
+  "telas": [{
+    "id": "ao_vivo",
+    "dur_ms": 9000,
+    "cmds": [
+      ["rect", 0, 0, 128, 9, "#0B2A18"],
+      ["text", 2, 1, "AO VIVO", "#00E050", 1],
+      ["text", 61, 1, "BRASILEIRAO", "#8C8C8C", 1],
+      ["text", 4, 14, "BOT", "#FFFFFF", 2],
+      ["text", 90, 14, "BAH", "#FFFFFF", 2],
+      ["text", 37, 32, "1", "#00E050", 3],
+      ["text", 59, 39, "X", "#8C8C8C", 2],
+      ["text", 76, 32, "0", "#00E050", 3],
+      ["text", 55, 55, "18'", "#00E050", 1]
+    ]
+  }]
+}
+```
+
+### `GET /painel?w=64&h=32`
+
+```json
+{
+  "schema": 1,
+  "gerado_em": "2026-12-01T12:34:27-03:00",
+  "modo": "ao_vivo",
+  "proxima_consulta_s": 20,
+  "telas": [{
+    "id": "ao_vivo",
+    "dur_ms": 9000,
+    "cmds": [
+      ["text", 1, 2, "BOT", "#FFFFFF", 1],
+      ["text", 46, 2, "BAH", "#FFFFFF", 1],
+      ["text", 16, 9, "1", "#00E050", 2],
+      ["text", 30, 12, "X", "#8C8C8C", 1],
+      ["text", 38, 9, "0", "#00E050", 2],
+      ["text", 23, 24, "18'", "#00E050", 1]
+    ]
+  }]
+}
+```

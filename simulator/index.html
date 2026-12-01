@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulador do Painel Brasileirão — PROTÓTIPO</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#07090c;color:#d7dde4;font:14px/1.4 system-ui,Segoe UI,sans-serif}
+header{padding:14px 20px;border-bottom:1px solid #1b2430;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+h1{font-size:16px;margin:0;font-weight:600}
+.tag{font-size:11px;background:#3a2a05;color:#ffcf5a;padding:2px 8px;border-radius:99px}
+main{max-width:1100px;margin:0 auto;padding:18px 20px 40px}
+.frame{background:#000;border:10px solid #14181e;border-radius:10px;padding:0;line-height:0;box-shadow:0 0 0 1px #222c38,0 20px 60px #000}
+canvas{width:100%;height:auto;display:block;image-rendering:auto}
+.bar{display:flex;flex-wrap:wrap;gap:14px 22px;margin:18px 0;align-items:end}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#8fa0b3}
+select,input,button{background:#0f141b;color:#e6ebf1;border:1px solid #263243;border-radius:6px;padding:7px 10px;font:inherit}
+button{cursor:pointer}button:hover{border-color:#4a6a92}
+input[type=range]{padding:0;width:140px}
+input[type=text]{width:300px}
+.info{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:#8fa0b3;margin-top:8px}
+.info b{color:#e6ebf1;font-weight:600}
+details{margin-top:18px}summary{cursor:pointer;color:#8fa0b3}
+pre{background:#0b0f14;border:1px solid #1b2430;border-radius:8px;padding:12px;overflow:auto;max-height:340px;font-size:12px;line-height:1.45}
+.note{font-size:12px;color:#8fa0b3;margin-top:22px;max-width:760px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Painel Brasileirão — simulador</h1>
+  <span class="tag">PROTÓTIPO descartável · dados fictícios</span>
+</header>
+<main>
+  <div class="frame"><canvas id="led"></canvas></div>
+  <div class="info">
+    <span>Tela: <b id="i-tela">–</b></span>
+    <span>Resolução: <b id="i-res">–</b></span>
+    <span>Fonte dos dados: <b id="i-src">simulação local</b></span>
+  </div>
+
+  <div class="bar">
+    <label>Tamanho do painel
+      <select id="res"><option value="128x64">128×64 (4 painéis 2×2)</option><option value="64x32">64×32 (1 painel)</option></select></label>
+    <label>Cenário
+      <select id="cen"><option value="0">Sem jogo (agenda/tabela)</option><option value="1">1 jogo ao vivo</option><option value="5" selected>5 jogos ao vivo (rodada)</option></select></label>
+    <label>Velocidade do jogo
+      <select id="spd"><option value="1">1× (1 min = 1 s)</option><option value="4" selected>4×</option><option value="12">12×</option></select></label>
+    <label>Tela
+      <select id="tela"><option value="auto">Rotação automática</option></select></label>
+    <label>Brilho <input id="bri" type="range" min="10" max="100" value="55"></label>
+    <label>LED
+      <select id="led-style"><option value="round">Redondo</option><option value="square">Quadrado</option></select></label>
+    <button id="btn-gol">⚽ Forçar gol</button>
+    <button id="btn-reset">↺ Reiniciar jogos</button>
+  </div>
+  <div class="bar">
+    <label>URL do servidor real (opcional) — ex.: https://seu-worker.workers.dev/painel
+      <input id="url" type="text" placeholder="vazio = simulação local"></label>
+  </div>
+
+  <details><summary>Lista de desenho da tela atual (é isto que o ESP32 recebe)</summary><pre id="json"></pre></details>
+  <p class="note">Este arquivo é um <b>protótipo descartável</b> para decidir como o painel deve parecer. A lógica de layout está aqui só para testar rápido. No projeto real o servidor gera a lista de desenho (ADR 0002) e este simulador apenas a interpreta, exatamente como o firmware faz.</p>
+</main>
+
+<script id="core">
+// ====== NÚCLEO (sem DOM): fonte 5x7, interpretador da lista de desenho, gerador de telas, simulação ======
+const G = (...r)=>r;
+const FONT = {
+  'A':G(14,17,17,31,17,17,17),'B':G(30,17,17,30,17,17,30),'C':G(14,17,16,16,16,17,14),'D':G(30,17,17,17,17,17,30),
+  'E':G(31,16,16,30,16,16,31),'F':G(31,16,16,30,16,16,16),'G':G(14,17,16,23,17,17,15),'H':G(17,17,17,31,17,17,17),
+  'I':G(14,4,4,4,4,4,14),'J':G(7,2,2,2,2,18,12),'K':G(17,18,20,24,20,18,17),'L':G(16,16,16,16,16,16,31),
+  'M':G(17,27,21,21,17,17,17),'N':G(17,17,25,21,19,17,17),'O':G(14,17,17,17,17,17,14),'P':G(30,17,17,30,16,16,16),
+  'Q':G(14,17,17,17,21,18,13),'R':G(30,17,17,30,20,18,17),'S':G(15,16,16,14,1,1,30),'T':G(31,4,4,4,4,4,4),
+  'U':G(17,17,17,17,17,17,14),'V':G(17,17,17,17,17,10,4),'W':G(17,17,17,21,21,21,10),'X':G(17,17,10,4,10,17,17),
+  'Y':G(17,17,17,10,4,4,4),'Z':G(31,1,2,4,8,16,31),
+  '0':G(14,17,19,21,25,17,14),'1':G(4,12,4,4,4,4,14),'2':G(14,17,1,2,4,8,31),'3':G(31,2,4,2,1,17,14),
+  '4':G(2,6,10,18,31,2,2),'5':G(31,16,30,1,1,17,14),'6':G(6,8,16,30,17,17,14),'7':G(31,1,2,4,8,8,8),
+  '8':G(14,17,17,14,17,17,14),'9':G(14,17,17,15,1,2,12),
+  ':':G(0,4,0,0,0,4,0),'-':G(0,0,0,31,0,0,0),'.':G(0,0,0,0,0,12,12),"'":G(4,4,8,0,0,0,0),'/':G(1,2,2,4,8,8,16),
+  '!':G(4,4,4,4,4,0,4),'%':G(24,25,2,4,8,19,3),'+':G(0,4,4,31,4,4,0),' ':G(0,0,0,0,0,0,0)
+};
+const norm = s => String(s).toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+const textW = (s,size)=> s.length ? s.length*6*size - size : 0;
+const hex = c => parseInt(c.slice(1),16);
+
+// Interpreta a lista de desenho num framebuffer W*H (cada pixel = 0xRRGGBB)
+function renderCmds(cmds,W,H,fb=new Uint32Array(W*H),opt={}){
+  const dy=opt.dy||0, c0=opt.clip?opt.clip[0]:0, c1=opt.clip?opt.clip[1]:H;
+  const put=(x,y,c)=>{ y+=dy; if(x>=0&&x<W&&y>=Math.max(0,c0)&&y<Math.min(H,c1)) fb[y*W+x]=c; };
+  for(const cmd of cmds){
+    if(cmd[0]==='rect'){
+      const [,x,y,w,h,col]=cmd, c=hex(col);
+      for(let j=0;j<h;j++)for(let i=0;i<w;i++)put(x+i,y+j,c);
+    } else if(cmd[0]==='text'){
+      const [,x0,y0,str,col,size=1]=cmd, c=hex(col); let x=x0;
+      for(const ch of norm(str)){
+        const gl=FONT[ch]||FONT[' '];
+        for(let r=0;r<7;r++)for(let k=0;k<5;k++) if(gl[r]&(16>>k))
+          for(let a=0;a<size;a++)for(let b=0;b<size;b++) put(x+k*size+a,y0+r*size+b,c);
+        x+=6*size;
+      }
+    }
+  }
+  return fb;
+}
+
+// deslocamento da rolagem (px) no instante `ms` desde o início da tela
+function scrollOff(t,ms){
+  const r=t.rolagem; if(!r) return 0;
+  const e=ms-r.pausa_ms; if(e<=0) return 0;
+  return Math.min(Math.floor(e*r.px_s/1000), r.altura-r.area_h);
+}
+// tela = conteúdo rolante (cmds, recortado em area_y..area_y+area_h) + fixos por cima
+function renderTela(t,W,H,ms){
+  const fb=new Uint32Array(W*H);
+  if(t.rolagem) renderCmds(t.cmds,W,H,fb,{dy:-scrollOff(t,ms),clip:[t.rolagem.area_y,t.rolagem.area_y+t.rolagem.area_h]});
+  else renderCmds(t.cmds,W,H,fb);
+  if(t.fixos) renderCmds(t.fixos,W,H,fb);
+  return fb;
+}
+const COL={white:'#FFFFFF',gray:'#8C8C8C',green:'#00E050',yellow:'#FFD000',gold:'#FFC83C',red:'#FF3030',blue:'#4AA3FF',bar:'#0B2A18'};
+const stColor = s => s==='1T'||s==='2T'?COL.green : s==='INT'?COL.yellow : s==='ENCERRADO'?COL.gray : COL.white;
+const T=(x,y,s,c,size=1)=>['text',x,y,String(s),c,size];
+const R=(x,y,w,h,c)=>['rect',x,y,w,h,c];
+
+const TIMES=['PAL','FLA','CRU','MIR','BOT','BAH','FLU','RBB','SAO','COR','CAM','GRE','INT','VAS','SAN','VIT','CEA','FOR','JUV','SPT'];
+const AGENDA=[['COR','SAO','16:00'],['VAS','FLU','18:30'],['CAM','GRE','19:00'],['BOT','BAH','21:00'],['PAL','FLA','21:30'],['SAN','INT','21:30']];
+const RESULTS=[['FLA','CRU',2,0],['SAO','VAS',1,1],['BAH','PAL',0,3],['GRE','COR',2,1],['FLU','MIR',1,0],['BOT','SAN',4,2]];
+
+function paginate(items,per){const p=[];for(let i=0;i<items.length;i+=per)p.push(items.slice(i,i+per));return p.length?p:[[]];}
+
+function buildScreens(W,H,st){
+  const wide=W>=128, tall=H>=64;
+  const rowH=tall?10:8, hdr=tall?10:0, per=Math.floor((H-hdr)/rowH);
+  const header=(title,color,right='')=> tall?[R(0,0,W,9,COL.bar),T(2,1,title,color),right?T(W-2-textW(right,1),1,right,COL.gray):R(0,0,0,0,'#000000')]:[];
+  const ty=y=>y+Math.floor((rowH-7)/2);
+  const telas=[];
+  const live=st.games.filter(g=>g.status!=='AGENDADO');
+  const ativos=live.filter(g=>g.status!=='ENCERRADO');
+
+  // efeito de gol (prioridade)
+  if(st.gol && st.gol.ate>st.agora){
+    const s=wide?3:2, w=textW('GOL!',s);
+    telas.push({id:'gol',dur_ms:3000,piscar:true,cmds:[
+      T(Math.floor((W-w)/2),tall?10:2,'GOL!',COL.yellow,s),
+      T(Math.floor((W-textW(st.gol.time,2))/2),tall?42:17,st.gol.time,COL.white,2)]});
+  }
+
+  // AO VIVO
+  if(live.length===1){
+    const g=live[0], c=stColor(g.status), cmds=[...header('AO VIVO',COL.green,'BRASILEIRAO')];
+    const sz=tall?2:1, sy=tall?14:2, scs=tall?3:2, scy=tall?32:9, m=tall?4:1;
+    cmds.push(T(m,sy,g.m,COL.white,sz),T(W-m-textW(g.v,sz),sy,g.v,COL.white,sz));
+    const a=String(g.gm),b=String(g.gv),gap=tall?12:6;
+    cmds.push(T(Math.floor(W/2)-gap-textW(a,scs),scy,a,c,scs),T(Math.floor(W/2)-(tall?5:2),scy+(tall?7:3),'x',COL.gray,tall?2:1),T(Math.floor(W/2)+gap,scy,b,c,scs));
+    const mn=g.status==='ENCERRADO'?'FIM':g.status==='INT'?'INTERVALO':g.min+"'";
+    cmds.push(T(Math.floor((W-textW(mn,1))/2),tall?55:24,mn,c,1));
+    telas.push({id:'ao_vivo',dur_ms:9000,cmds});
+  } else if(live.length>1){
+    paginate(live,per).forEach((pg,pi,all)=>{
+      const cmds=[...header('AO VIVO',COL.green,all.length>1?`${pi+1}/${all.length}`:'BRASILEIRAO')];
+      pg.forEach((g,i)=>{
+        const y=ty(hdr+i*rowH), c=stColor(g.status), mn=g.status==='ENCERRADO'?'FIM':g.status==='INT'?'INT':g.min+"'";
+        if(wide) cmds.push(T(2,y,g.m,COL.white),T(26,y,g.gm,c),T(36,y,'x',COL.gray),T(46,y,g.gv,c),T(58,y,g.v,COL.white),T(128-2-textW(mn,1),y,mn,c));
+        else cmds.push(T(1,y,g.m,COL.white),T(22,y,g.gm,c),T(28,y,'x',COL.gray),T(34,y,g.gv,c),T(41,y,g.v,COL.white));
+      });
+      telas.push({id:'ao_vivo',dur_ms:6000,cmds});
+    });
+  }
+
+  // HOJE
+  const agenda=st.games.filter(g=>g.status==='AGENDADO').map(g=>[g.m,g.v,g.hora]);
+  const hoje=live.length?agenda:AGENDA;
+  if(hoje.length){
+    const lines=wide?1:2, perP=Math.floor(per/lines);
+    paginate(hoje,perP).forEach((pg,pi,all)=>{
+      const cmds=[...header('HOJE',COL.gold,all.length>1?`${pi+1}/${all.length}`:'')];
+      pg.forEach(([m,v,h],i)=>{
+        const y=ty(hdr+i*rowH*lines);
+        if(wide) cmds.push(T(2,y,h,COL.gold),T(34,y,m,COL.white),T(55,y,'x',COL.gray),T(64,y,v,COL.white));
+        else cmds.push(T(1,y,h,COL.gold),T(1,y+rowH,`${m} x ${v}`,COL.white));
+      });
+      telas.push({id:'hoje',dur_ms:5000,cmds});
+    });
+  }
+
+  // RESULTADOS
+  if(!live.length){
+    paginate(RESULTS,per).forEach((pg,pi,all)=>{
+      const cmds=[...header('RESULTADOS',COL.blue,all.length>1?`${pi+1}/${all.length}`:'')];
+      pg.forEach(([m,v,a,b],i)=>{
+        const y=ty(hdr+i*rowH);
+        if(wide) cmds.push(T(2,y,m,COL.white),T(26,y,a,COL.gray),T(36,y,'x',COL.gray),T(46,y,b,COL.gray),T(58,y,v,COL.white),T(128-2-textW('FIM',1),y,'FIM',COL.gray));
+        else cmds.push(T(1,y,m,COL.white),T(22,y,a,COL.gray),T(28,y,'x',COL.gray),T(34,y,b,COL.gray),T(41,y,v,COL.white));
+      });
+      telas.push({id:'resultados',dur_ms:5000,cmds});
+    });
+  }
+
+  // TABELA completa (fictícia), rolando devagar até o último colocado
+  {
+    const tab=TIMES.map((t,i)=>({pos:i+1,time:t,pts:72-i*3-(i>12?i-12:0),j:37}));
+    const areaY=hdr, areaH=H-hdr, altura=tab.length*rowH, px_s=14, pausa=2000;
+    const cmds=[];
+    tab.forEach((r,i)=>{
+      const y=ty(areaY+i*rowH), c=r.pos<=4?COL.green:r.pos>=17?COL.red:COL.white, p=String(r.pos).padStart(2,' ');
+      if(wide) cmds.push(T(2,y,p,c),T(18,y,r.time,COL.white),T(60,y,String(r.pts).padStart(3,' '),COL.gold),T(100,y,r.j,COL.gray));
+      else cmds.push(T(1,y,p,c),T(15,y,r.time,COL.white),T(40,y,r.pts,COL.gold));
+    });
+    const dur=pausa+Math.ceil((altura-areaH)/px_s*1000)+pausa;
+    telas.push({id:'tabela',dur_ms:dur,rolagem:{area_y:areaY,area_h:areaH,altura,px_s,pausa_ms:pausa},
+      fixos:header('TABELA',COL.green,wide?'PTS   J':''),cmds});
+  }
+
+  return {schema:1,gerado_em:new Date(st.agora).toISOString(),modo:ativos.length?'ao_vivo':'sem_jogo',largura:W,altura:H,telas};
+}
+
+// ====== simulação de jogos (imita o servidor em modo "jogo simulado") ======
+function novoEstado(n){
+  const pares=[['BOT','BAH'],['FLA','PAL'],['COR','SAO'],['CAM','GRE'],['VAS','FLU']];
+  const games=[];
+  for(let i=0;i<n;i++){const [m,v]=pares[i];games.push({id:'sim'+i,m,v,gm:0,gv:0,min:i*3,status:'1T',pausa:0,hora:'21:00'});}
+  if(n>0){games.push({id:'sim_f1',m:'SAN',v:'INT',gm:0,gv:0,min:0,status:'AGENDADO',hora:'21:30'});}
+  return {games,gol:null,agora:Date.now()};
+}
+function tick(st){
+  st.agora=Date.now();
+  for(const g of st.games){
+    if(g.status==='AGENDADO'||g.status==='ENCERRADO') continue;
+    if(g.status==='INT'){ if(--g.pausa<=0){g.status='2T';g.min=46;} continue; }
+    g.min++;
+    if(g.status==='1T'&&g.min>=45){g.status='INT';g.min=45;g.pausa=4;continue;}
+    if(g.status==='2T'&&g.min>=90){g.status='ENCERRADO';g.min=90;continue;}
+    if(Math.random()<0.04) golEm(st,g,Math.random()<.5);
+  }
+}
+function golEm(st,g,casa){ if(casa)g.gm++;else g.gv++; st.gol={time:casa?g.m:g.v,ate:Date.now()+3000}; }
+
+if(typeof module!=='undefined') module.exports={renderTela,scrollOff,renderCmds,buildScreens,novoEstado,tick,textW};
+</script>
+
+<script id="ui">
+if(typeof document!=='undefined'){
+const $=id=>document.getElementById(id);
+const cv=$('led'), ctx=cv.getContext('2d');
+let W=128,H=64,PITCH=8, st=novoEstado(5), remote=null, telas=[], idx=0, t0=performance.now(), lastKey='', dirty=true, blinkOn=true;
+let bgLayer=null, fb=null, curTela=null;
+
+function setRes(){
+  [W,H]=$('res').value.split('x').map(Number);
+  PITCH=W>=128?8:14; cv.width=W*PITCH; cv.height=H*PITCH; bgLayer=null; dirty=true; lastKey='';
+  $('i-res').textContent=`${W}×${H}`;
+}
+function makeBg(){
+  const o=document.createElement('canvas'); o.width=cv.width; o.height=cv.height; const c=o.getContext('2d');
+  c.fillStyle='#000'; c.fillRect(0,0,o.width,o.height); c.fillStyle='#0f0f10';
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++) shape(c,x,y);
+  return o;
+}
+function shape(c,x,y,inset=0){
+  const cx=x*PITCH+PITCH/2, cy=y*PITCH+PITCH/2, r=PITCH*0.40-inset;
+  if($('led-style').value==='round'){c.beginPath();c.arc(cx,cy,r,0,6.2832);c.fill();}
+  else {const s=PITCH*0.78-inset*2;c.fillRect(cx-s/2,cy-s/2,s,s);}
+}
+function draw(){
+  if(!bgLayer) bgLayer=makeBg();
+  ctx.globalCompositeOperation='source-over'; ctx.filter='none'; ctx.drawImage(bgLayer,0,0);
+  const k=($('bri').value/100)*(blinkOn?1:0.25);
+  const lit=document.createElement('canvas'); lit.width=cv.width; lit.height=cv.height; const lc=lit.getContext('2d');
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const p=fb[y*W+x]; if(!p) continue;
+    const r=Math.round(((p>>16)&255)*k), g=Math.round(((p>>8)&255)*k), b=Math.round((p&255)*k);
+    lc.fillStyle=`rgb(${r},${g},${b})`; shape(lc,x,y);
+  }
+  ctx.drawImage(lit,0,0);
+  ctx.globalCompositeOperation='lighter'; ctx.filter=`blur(${PITCH*0.7}px)`; ctx.globalAlpha=0.55; ctx.drawImage(lit,0,0);
+  ctx.globalAlpha=1; ctx.filter='none'; ctx.globalCompositeOperation='source-over';
+}
+function refreshTelas(){
+  const data = remote ? remote : buildScreens(W,H,st);
+  const prevId = telas[idx]?.id;
+  telas = data.telas||[];
+  const gol = telas.findIndex(t=>t.id==='gol');
+  if(gol>=0 && prevId!=='gol'){ idx=gol; t0=performance.now(); }
+  else { const same=telas.findIndex(t=>t.id===prevId); idx = same>=0?same:Math.min(idx,telas.length-1); }
+  if(idx<0)idx=0;
+  const sel=$('tela'), ids=[...new Set(telas.map(t=>t.id))], cur=sel.value;
+  const want=['auto',...ids].join();
+  if([...sel.options].map(o=>o.value).join()!==want){
+    sel.innerHTML=['auto',...ids].map(v=>`<option value="${v}">${v==='auto'?'Rotação automática':v}</option>`).join();
+    sel.value=[...sel.options].some(o=>o.value===cur)?cur:'auto';
+  }
+}
+function frame(now){
+  if(telas.length){
+    const manual=$('tela').value;
+    if(manual!=='auto'){ const j=telas.findIndex(t=>t.id===manual); if(j>=0&&j!==idx){idx=j;} }
+    else if(now-t0>=telas[idx].dur_ms){ idx=(idx+1)%telas.length; t0=now; }
+    curTela=telas[idx];
+    const blink = curTela.piscar ? (Math.floor((now-t0)/250)%2===0) : true;
+    const ms = manual!=='auto' ? (now-t0)%curTela.dur_ms : now-t0, off=scrollOff(curTela,ms);
+    const key=JSON.stringify(curTela.cmds)+W+blink+off+$('bri').value+$('led-style').value;
+    if(key!==lastKey){ lastKey=key; blinkOn=blink; fb=renderTela(curTela,W,H,ms); draw();
+      $('i-tela').textContent=curTela.id+(telas.filter(t=>t.id===curTela.id).length>1?' (pág.)':''); $('json').textContent=JSON.stringify({schema:1,tela:curTela},null,1); }
+  }
+  requestAnimationFrame(frame);
+}
+let timer=null, pollTimer=null, activeRequest=null;
+function startTimer(){ clearInterval(timer); const sp=+$('spd').value; timer=setInterval(()=>{ if(!remote){tick(st);} refreshTelas(); }, 1000/sp); }
+
+$('res').addEventListener('change',()=>{ setRes(); connectServer(); });
+$('led-style').addEventListener('change',()=>{ bgLayer=null; lastKey=''; refreshTelas(); });
+$('bri').addEventListener('input',()=>{lastKey='';});
+$('cen').addEventListener('change',()=>{ st=novoEstado(+$('cen').value); refreshTelas(); });
+$('spd').addEventListener('change',startTimer);
+$('btn-reset').addEventListener('click',()=>{ st=novoEstado(+$('cen').value); refreshTelas(); });
+$('btn-gol').addEventListener('click',()=>{ const g=st.games.find(g=>g.status==='1T'||g.status==='2T'); if(g){golEm(st,g,true);} refreshTelas(); });
+function connectServer(){
+  clearTimeout(pollTimer);
+  activeRequest?.abort();
+  remote=null;
+  refreshTelas();
+  const u=$('url').value.trim();
+  if(!u){ $('i-src').textContent='simulação local'; return; }
+  let endpoint;
+  try{
+    endpoint=new URL(u);
+    if(!['http:','https:'].includes(endpoint.protocol)) throw new Error('use HTTP ou HTTPS');
+  }catch{
+    $('i-src').textContent='URL inválida · simulação local';
+    return;
+  }
+  endpoint.searchParams.set('w',W);
+  endpoint.searchParams.set('h',H);
+  const controller=new AbortController();
+  const options={signal:controller.signal};
+  if(['localhost','127.0.0.1','[::1]'].includes(endpoint.hostname)) options.targetAddressSpace='loopback';
+  activeRequest=controller;
+  $('i-src').textContent='consultando servidor…';
+  const poll=async()=>{
+    let interval=5000;
+    try{
+      const response=await fetch(endpoint,options);
+      if(!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data=await response.json();
+      const ids=['gol','ao_vivo','hoje','resultados','tabela'];
+      if(data?.schema!==1 || !Array.isArray(data.telas) || !data.telas.length ||
+        !data.telas.every(t=>ids.includes(t?.id) && Array.isArray(t.cmds) && t.dur_ms>0) ||
+        !Number.isFinite(data.proxima_consulta_s) || data.proxima_consulta_s<=0){
+        throw new Error('resposta incompatível com o contrato v1');
+      }
+      if(controller.signal.aborted) return;
+      remote=data;
+      refreshTelas();
+      $('i-src').textContent='servidor: '+u;
+      interval=data.proxima_consulta_s*1000;
+    }catch(e){
+      if(controller.signal.aborted) return;
+      const fallback=remote ? 'última resposta' : 'simulação local';
+      $('i-src').textContent=`erro ao consultar: ${e.message} · ${fallback}`;
+    }
+    if(!controller.signal.aborted) pollTimer=setTimeout(poll,interval);
+  };
+  poll();
+}
+$('url').addEventListener('change',connectServer);
+$('url').value=new URLSearchParams(location.search).get('server')||'';
+setRes(); connectServer(); startTimer(); requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

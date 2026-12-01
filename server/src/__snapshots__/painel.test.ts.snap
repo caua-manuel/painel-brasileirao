@@ -1,0 +1,201 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`compositor > snapshot de gol e ao vivo em [ 64, 32 ] 1`] = `
+{
+  "gerado_em": "2026-12-01T21:00:20-03:00",
+  "modo": "ao_vivo",
+  "proxima_consulta_s": 20,
+  "schema": 1,
+  "telas": [
+    {
+      "cmds": [
+        [
+          "text",
+          9,
+          2,
+          "GOL!",
+          "#FFD000",
+          2,
+        ],
+        [
+          "text",
+          15,
+          17,
+          "BOT",
+          "#FFFFFF",
+          2,
+        ],
+      ],
+      "dur_ms": 3000,
+      "id": "gol",
+      "piscar": true,
+    },
+    {
+      "cmds": [
+        [
+          "text",
+          1,
+          2,
+          "BOT",
+          "#FFFFFF",
+          1,
+        ],
+        [
+          "text",
+          46,
+          2,
+          "BAH",
+          "#FFFFFF",
+          1,
+        ],
+        [
+          "text",
+          16,
+          9,
+          "1",
+          "#00E050",
+          2,
+        ],
+        [
+          "text",
+          30,
+          12,
+          "X",
+          "#8C8C8C",
+          1,
+        ],
+        [
+          "text",
+          38,
+          9,
+          "0",
+          "#00E050",
+          2,
+        ],
+        [
+          "text",
+          23,
+          24,
+          "11'",
+          "#00E050",
+          1,
+        ],
+      ],
+      "dur_ms": 9000,
+      "id": "ao_vivo",
+    },
+  ],
+}
+`;
+
+exports[`compositor > snapshot de gol e ao vivo em [ 128, 64 ] 1`] = `
+{
+  "gerado_em": "2026-12-01T21:00:20-03:00",
+  "modo": "ao_vivo",
+  "proxima_consulta_s": 20,
+  "schema": 1,
+  "telas": [
+    {
+      "cmds": [
+        [
+          "text",
+          29,
+          10,
+          "GOL!",
+          "#FFD000",
+          3,
+        ],
+        [
+          "text",
+          47,
+          42,
+          "BOT",
+          "#FFFFFF",
+          2,
+        ],
+      ],
+      "dur_ms": 3000,
+      "id": "gol",
+      "piscar": true,
+    },
+    {
+      "cmds": [
+        [
+          "rect",
+          0,
+          0,
+          128,
+          9,
+          "#0B2A18",
+        ],
+        [
+          "text",
+          2,
+          1,
+          "AO VIVO",
+          "#00E050",
+          1,
+        ],
+        [
+          "text",
+          61,
+          1,
+          "BRASILEIRAO",
+          "#8C8C8C",
+          1,
+        ],
+        [
+          "text",
+          4,
+          14,
+          "BOT",
+          "#FFFFFF",
+          2,
+        ],
+        [
+          "text",
+          90,
+          14,
+          "BAH",
+          "#FFFFFF",
+          2,
+        ],
+        [
+          "text",
+          37,
+          32,
+          "1",
+          "#00E050",
+          3,
+        ],
+        [
+          "text",
+          59,
+          39,
+          "X",
+          "#8C8C8C",
+          2,
+        ],
+        [
+          "text",
+          76,
+          32,
+          "0",
+          "#00E050",
+          3,
+        ],
+        [
+          "text",
+          55,
+          55,
+          "11'",
+          "#00E050",
+          1,
+        ],
+      ],
+      "dur_ms": 9000,
+      "id": "ao_vivo",
+    },
+  ],
+}
+`;

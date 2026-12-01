@@ -1,0 +1,84 @@
+# Tickets (fatias verticais)
+
+Cada item vira uma Issue do GitHub no repositório do projeto, com o rótulo `ready-for-agent`. "Bloqueado por" usa o número do item.
+Cada fatia é verificável sozinha. O Codex pega qualquer ticket cujos bloqueios estejam concluídos.
+
+## 01 — Repositório, CI e simulador no ar
+**O que entrega:** repositório com a estrutura de `ARCHITECTURE.md`, `.gitignore` (inclui `.env` e `secrets.h`), varredura de chaves no CI e o simulador publicado no GitHub Pages.
+**Bloqueado por:** nenhum.
+- [ ] Abrir a URL do Pages mostra o simulador funcionando
+- [ ] CI falha se um arquivo contém algo parecido com chave de API
+
+## 02 — Fixtures reais
+**O que entrega:** respostas reais gravadas (football-data matches e standings; API-Football `live=all` filtrado pela liga 71), anonimizadas, em `docs/fixtures/`, mais o script que as grava.
+**Bloqueado por:** nenhum (usa as chaves regeneradas, fora do repositório).
+- [ ] Nenhuma fixture contém chave ou cabeçalho de autenticação
+- [ ] Uma fixture de jogo encerrado e uma de jogo ao vivo
+
+## 03 — Servidor mínimo com jogo simulado alimentando o simulador
+**O que entrega:** `GET /painel?w=&h=` devolve a lista de desenho de um jogo simulado, com CORS; o simulador lê dessa URL.
+**Bloqueado por:** 01.
+- [ ] `docs/contract.md` descreve o contrato v1
+- [ ] Snapshot do compositor para 128×64 e 64×32
+- [ ] Simulador no Pages mostra a resposta do servidor publicado ou local
+
+## 04 — Siglas, status e fuso
+**O que entrega:** modelo interno de jogo; tabela de siglas dos 20 times; mapeamento de status; conversão UTC → America/Sao_Paulo.
+**Bloqueado por:** 02.
+- [ ] Teste falha se aparecer time sem sigla
+- [ ] Jogo das 21h (00:00Z do dia seguinte) cai no dia certo
+
+## 05 — Agenda, resultados e tabela reais nas telas
+**O que entrega:** adaptador football-data; telas hoje, resultados e tabela (os 20 times, com rolagem) com dados das fixtures.
+**Bloqueado por:** 03, 04.
+- [ ] Tratamento de timeout, `429` e corpo inesperado, com teste
+- [ ] A tabela mostra todos os times e a lista de desenho respeita o contrato de rolagem
+- [ ] Atribuição "Football data provided by the Football-Data.org API" na página raiz e no README
+
+## 06 — Estados, agendador e cota
+**O que entrega:** máquina de estados, cron de 1 min e contador de cota (KV), com limite configurável (padrão 90).
+**Bloqueado por:** 05.
+- [ ] Teste que recusa a chamada 91
+- [ ] Teste de que `live=all` só é consultado em AO_VIVO
+- [ ] Escritas no KV só quando o dado muda
+
+## 07 — Ao vivo real e efeito de gol
+**O que entrega:** adaptador API-Football `live=all` filtrado pela liga 71; tela ao vivo; efeito de gol quando o placar muda; fallback para football-data.
+**Bloqueado por:** 06.
+- [ ] Fixture ao vivo gera a tela esperada (snapshot)
+- [ ] Cota esgotada ativa o fallback e o ponto âmbar
+
+## 08 — Conformidade da fonte
+**O que entrega:** o interpretador do simulador e o do firmware (teste nativo) geram os mesmos pixels.
+**Bloqueado por:** 03.
+- [ ] Teste compara os dois para um conjunto de textos e tamanhos, inclusive com recorte e deslocamento da rolagem
+
+## 09 — Medição de memória do ESP32 (hardware)
+**O que entrega:** programa de teste com 1 painel: HTTPS ao servidor + DMA da matriz; relatório de heap livre.
+**Bloqueado por:** nenhum (precisa do painel físico).
+- [ ] Relatório com heap livre em 64×32 e a projeção para 128×64
+- [ ] Decisão registrada sobre a profundidade de cor
+
+## 10 — Firmware: consulta e desenho
+**O que entrega:** Wi-Fi, consulta ao servidor, leitura da lista de desenho e desenho no painel.
+**Bloqueado por:** 03, 08, 09.
+- [ ] A tela do servidor aparece no painel igual ao simulador
+- [ ] Nenhuma chamada às APIs de futebol no firmware
+
+## 11 — Firmware: rotação, offline e gol
+**O que entrega:** rotação por `dur_ms`, indicador de dado velho, reconexão e efeito de gol piscante.
+**Bloqueado por:** 10.
+- [ ] Desligar o Wi-Fi mantém a última tela com o ponto vermelho
+- [ ] Gol simulado interrompe a rotação por 3 s
+
+## 12 — Deploy em produção
+**O que entrega:** passo a passo e pipeline do deploy no Cloudflare Workers, com segredos via `wrangler secret`.
+**Bloqueado por:** 07.
+- [ ] Servidor público responde `/painel`
+- [ ] Nenhum segredo no repositório ou nos logs
+
+## 13 — Teste de campo e atraso
+**O que entrega:** painel funcionando durante um jogo real; relatório comparando com a TV e medindo o atraso das duas fontes.
+**Bloqueado por:** 11, 12.
+- [ ] Tabela de atraso por fonte preenchida
+- [ ] Decisão registrada: manter grátis ou avaliar plano pago
