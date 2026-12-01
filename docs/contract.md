@@ -2,15 +2,36 @@
 
 `GET /painel?w=128&h=64` e `GET /painel?w=64&h=32` devolvem `200` com JSON UTF-8. Se a resolução estiver ausente ou for diferente dessas duas combinações, o servidor devolve `400` com um objeto `{ "erro": "..." }`. A rota libera CORS com `Access-Control-Allow-Origin: *` e sinaliza `Cache-Control: no-store` nas respostas bem-sucedidas.
 
-O corpo JSON cabe em 8 KiB (8.192 bytes). Os tipos estão em [`server/src/types.ts`](../server/src/types.ts) e a especificação arquitetural na [seção 3 de `ARCHITECTURE.md`](../ARCHITECTURE.md#3-contrato-json-servidor--esp32-versão-1).
+O corpo JSON cabe em 8 KiB (8.192 bytes). Sem telas com rolagem, o corpo tem menos de 8.000 bytes. Os tipos estão em [`server/src/types.ts`](../server/src/types.ts) e [`server/src/config.ts`](../server/src/config.ts). A especificação arquitetural está na [seção 3 de `ARCHITECTURE.md`](../ARCHITECTURE.md#3-contrato-json-servidor--esp32-versão-1).
 
 | Campo | Tipo e significado |
 | --- | --- |
-| `schema` | Inteiro `1`. Uma mudança de contrato exige atualizar a versão, a documentação e os testes juntos. |
+| `schema` | Inteiro `1`. A adição de `config` é compatível com o firmware que ignora campos desconhecidos. Mudanças incompatíveis exigem uma nova versão de schema. |
 | `gerado_em` | Data e hora de geração em ISO 8601, com o deslocamento de `America/Sao_Paulo`. |
 | `modo` | Estado do servidor em minúsculas: `sem_jogo`, `pre_jogo`, `ao_vivo` ou `pos_jogo`. |
 | `proxima_consulta_s` | Intervalo em segundos até a próxima consulta. O Worker simulado retorna `20`. |
+| `config` | Configuração do painel, com os seis campos definidos abaixo. |
 | `telas` | Lista ordenada de telas. Comece pela primeira e avance após `dur_ms`, voltando ao início depois da última. |
+
+## Configuração do painel
+
+| Campo | Valores e efeito | Padrão |
+| --- | --- | --- |
+| `modo` | `auto`, `so_ao_vivo`, `so_tabela` ou `tela_fixa`. Controla quais telas o compositor devolve. | `auto` |
+| `tela_fixa` | `hoje`, `resultados` ou `tabela`. Seleciona a tela quando `config.modo` é `tela_fixa`. | `tabela` |
+| `brilho` | Número de 5 a 100, inclusive. O firmware aplica esse percentual de brilho. | `55` |
+| `rolagem_px_s` | Número de 6 a 30, inclusive. O compositor usa essa velocidade em pixels por segundo na tabela. | `14` |
+| `simulado` | Booleano. `true` força o uso do jogo simulado. O servidor também usa o jogo simulado enquanto ele for a única fonte disponível. | `false` |
+| `standby` | Booleano. Com `true`, o compositor devolve `telas: []` em qualquer modo e o firmware apaga o painel. | `false` |
+
+O `modo` no objeto principal informa o estado do servidor. `config.modo` informa a configuração solicitada. A resposta atual inclui sempre os valores padrão. `validarConfig` exige os seis campos e rejeita valores inválidos e chaves extras na entrada de configuração.
+
+- `auto` mantém a rotação atual. Durante o jogo simulado, mostra `ao_vivo`. Fora dele, mostra `hoje` ou `resultados`, seguido de `tabela`.
+- `so_ao_vivo` mostra `ao_vivo` durante o jogo. Sem jogo ao vivo, mostra apenas `hoje`, com a agenda ou a mensagem `SEM JOGO`.
+- `so_tabela` mostra apenas `tabela`, inclusive durante um jogo.
+- `tela_fixa` mostra uma única tela por pelo menos 60.000 ms. A tabela mantém sua rolagem. No mundo simulado, `hoje` está disponível quando há jogo agendado, `resultados` após o encerramento e `tabela` em qualquer momento. Se faltar a tela escolhida, o compositor usa a rotação de `auto` e preserva `config.modo` como `tela_fixa` na resposta.
+
+Em `auto` e `so_ao_vivo`, `gol` tem prioridade quando ocorre e vem antes das demais telas.
 
 ## Campos de uma tela
 
@@ -34,7 +55,7 @@ O corpo JSON cabe em 8 KiB (8.192 bytes). Os tipos estão em [`server/src/types.
 
 O objeto `rolagem` tem `area_y` (início da área visível), `area_h` (altura visível), `altura` (altura total do conteúdo), `px_s` (velocidade em pixels por segundo) e `pausa_ms` (duração de cada pausa, em milissegundos). O compositor já posiciona os comandos de rolagem a partir de `area_y`.
 
-Mantenha a posição inicial por `pausa_ms`. Depois, subtraia de `y` o deslocamento `floor((tempo_ms - pausa_ms) × px_s / 1000)`, limitado ao intervalo entre `0` e `max(0, altura - area_h)`. Recorte os `cmds` no intervalo vertical `[area_y, area_y + area_h)`, com o fim exclusivo. Ao atingir o último deslocamento, mantenha-o por `pausa_ms`. Desenhe `fixos` por cima usando as coordenadas originais. O servidor calcula `dur_ms` como `2 × pausa_ms + ceil(max(0, altura - area_h) × 1000 / px_s)`.
+Mantenha a posição inicial por `pausa_ms`. Depois, subtraia de `y` o deslocamento `floor((tempo_ms - pausa_ms) × px_s / 1000)`, limitado ao intervalo entre `0` e `max(0, altura - area_h)`. Recorte os `cmds` no intervalo vertical `[area_y, area_y + area_h)`, com o fim exclusivo. Ao atingir o último deslocamento, mantenha-o até o fim da duração da tela. Desenhe `fixos` por cima usando as coordenadas originais. O servidor usa `config.rolagem_px_s` em `px_s` e calcula a duração da rolagem como `2 × pausa_ms + ceil(max(0, altura - area_h) × 1000 / px_s)`. Em `tela_fixa`, `dur_ms` é o maior valor entre essa duração e 60.000 ms.
 
 ## Mapeamento de status
 
@@ -53,7 +74,7 @@ Os provedores usam UTC. O servidor converte para `America/Sao_Paulo` e consulta 
 
 ## Respostas reais do Worker simulado
 
-As duas consultas abaixo foram feitas no mesmo segundo do jogo simulado entre BOT e BAH. O placar, o minuto e as telas variam ao longo do ciclo de dois minutos. Uma resposta só inclui o efeito de gol se for gerada na janela de três segundos após o gol simulado.
+Os dois exemplos abaixo mostram o mesmo segundo do jogo simulado entre BOT e BAH. O placar, o minuto e as telas variam ao longo do ciclo de dois minutos. O efeito de gol pode aparecer na janela de três segundos após o gol simulado, conforme a configuração.
 
 ### `GET /painel?w=128&h=64`
 
@@ -63,6 +84,14 @@ As duas consultas abaixo foram feitas no mesmo segundo do jogo simulado entre BO
   "gerado_em": "2026-12-01T12:34:27-03:00",
   "modo": "ao_vivo",
   "proxima_consulta_s": 20,
+  "config": {
+    "modo": "auto",
+    "tela_fixa": "tabela",
+    "brilho": 55,
+    "rolagem_px_s": 14,
+    "simulado": false,
+    "standby": false
+  },
   "telas": [{
     "id": "ao_vivo",
     "dur_ms": 9000,
@@ -89,6 +118,14 @@ As duas consultas abaixo foram feitas no mesmo segundo do jogo simulado entre BO
   "gerado_em": "2026-12-01T12:34:27-03:00",
   "modo": "ao_vivo",
   "proxima_consulta_s": 20,
+  "config": {
+    "modo": "auto",
+    "tela_fixa": "tabela",
+    "brilho": 55,
+    "rolagem_px_s": 14,
+    "simulado": false,
+    "standby": false
+  },
   "telas": [{
     "id": "ao_vivo",
     "dur_ms": 9000,

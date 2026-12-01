@@ -2,6 +2,14 @@
 
 exports[`compositor > snapshot de gol e ao vivo em [ 64, 32 ] 1`] = `
 {
+  "config": {
+    "brilho": 55,
+    "modo": "auto",
+    "rolagem_px_s": 14,
+    "simulado": false,
+    "standby": false,
+    "tela_fixa": "tabela",
+  },
   "gerado_em": "2026-12-01T21:00:20-03:00",
   "modo": "ao_vivo",
   "proxima_consulta_s": 20,
@@ -90,6 +98,14 @@ exports[`compositor > snapshot de gol e ao vivo em [ 64, 32 ] 1`] = `
 
 exports[`compositor > snapshot de gol e ao vivo em [ 128, 64 ] 1`] = `
 {
+  "config": {
+    "brilho": 55,
+    "modo": "auto",
+    "rolagem_px_s": 14,
+    "simulado": false,
+    "standby": false,
+    "tela_fixa": "tabela",
+  },
   "gerado_em": "2026-12-01T21:00:20-03:00",
   "modo": "ao_vivo",
   "proxima_consulta_s": 20,

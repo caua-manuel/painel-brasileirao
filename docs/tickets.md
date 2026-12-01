@@ -86,3 +86,14 @@ Cada fatia é verificável sozinha. O Codex pega qualquer ticket cujos bloqueios
 **Bloqueado por:** 11, 12.
 - [ ] Tabela de atraso por fonte preenchida
 - [ ] Decisão registrada: manter grátis ou avaliar plano pago
+
+## 14 — Config no contrato
+
+**O que entrega.** O `GET /painel` inclui `config` com valores padrão no schema 1. O compositor aplica o modo de exibição, a velocidade da rolagem e o standby. A seleção dos dados respeita `simulado` e `validarConfig` valida a configuração completa.
+
+**Bloqueado por** 03 (concluído).
+
+- [x] Os quatro modos têm testes de seleção de telas em 128×64 e 64×32.
+- [x] `validarConfig` aceita o padrão e rejeita valores fora da faixa e campos desconhecidos.
+- [x] A resposta mantém até 120 comandos por tela e tem menos de 8.000 bytes sem rolagem.
+- [x] `docs/contract.md`, tipos e snapshots descrevem a resposta com `config` no schema 1.

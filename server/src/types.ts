@@ -1,3 +1,5 @@
+import type { Config } from './config';
+
 export type Resolution = [width: 128, height: 64] | [width: 64, height: 32];
 export type Mode = 'sem_jogo' | 'pre_jogo' | 'ao_vivo' | 'pos_jogo';
 export type MatchStatus = 'AGENDADO' | '1T' | 'INT' | '2T' | 'ENCERRADO' | 'ADIADO';
@@ -30,5 +32,6 @@ export interface DrawList {
   gerado_em: string;
   modo: Mode;
   proxima_consulta_s: number;
+  config: Config;
   telas: Screen[];
 }

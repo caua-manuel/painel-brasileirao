@@ -1,8 +1,13 @@
 import { compose } from './compositor';
-import { simulate } from './simulado';
+import { DEFAULT_CONFIG, type Config } from './config';
+import { simulate, type SimulatedMatch } from './simulado';
 import type { Resolution } from './types';
 
 const cors = { 'Access-Control-Allow-Origin': '*' };
+
+export function selectMatch(now: Date, config: Config, loadRealMatch?: (now: Date) => SimulatedMatch): SimulatedMatch {
+  return config.simulado || !loadRealMatch ? simulate(now) : loadRealMatch(now);
+}
 
 export default {
   fetch(request: Request): Response {
@@ -20,7 +25,8 @@ export default {
     }
 
     const now = new Date();
-    return Response.json(compose(simulate(now), resolution, now), {
+    const config = DEFAULT_CONFIG;
+    return Response.json(compose(selectMatch(now, config), resolution, now, config), {
       headers: { ...cors, 'Cache-Control': 'no-store' },
     });
   },
