@@ -23,6 +23,12 @@ int scrollOffset(const Scroll& scroll, uint32_t elapsed) {
   return movement >= end ? end : static_cast<int>(movement);
 }
 
+void PixelSink::clear(int width, int height) {
+  for (int y = 0; y < height; ++y) {
+    for (int x = 0; x < width; ++x) setPixel(x, y, 0, 0, 0);
+  }
+}
+
 namespace {
 
 struct Clip { int right; int top; int bottom; };
@@ -74,7 +80,7 @@ void draw(PixelSink& sink, const Clip& clip, const Command* commands, size_t cou
 
 void render(const ScreenView& screen, int width, int height, uint32_t elapsed, PixelSink& sink) {
   const Clip panel = {width, 0, height};
-  fill(sink, panel, 0, 0, width, height, 0);
+  sink.clear(width, height);
 
   if (screen.scrolling) {
     const Scroll& scroll = screen.scroll;

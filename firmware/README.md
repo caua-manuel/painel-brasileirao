@@ -15,3 +15,7 @@ Em `firmware/`, `pio run -e esp32dev` compila para quatro módulos 64×32 de var
 Os GPIO padrão da biblioteca são R1/G1/B1 = 25/26/27, R2/G2/B2 = 14/12/13, A/B/C/D = 23/19/5/17, LAT/OE/CLK = 4/15/16. E fica desconectado (`-1`). Para a grade 2×2, `HUB75_CHAIN` usa `CHAIN_TOP_RIGHT_DOWN`. `HUB75_DRIVER` começa como `SHIFTREG` e pode ser trocado por `FM6126A` para o chip correspondente. A montagem e a profundidade de cor dependem da validação na placa.
 
 A consulta é HTTPS com validação do nome do servidor e raízes públicas Google Trust Services R1/R4 e ISRG Root X1/X2. O firmware sincroniza o relógio por NTP para verificar a validade dos certificados. `DEV_INSECURE=1` permite HTTP e desliga a verificação TLS durante o desenvolvimento. O parser usa ArduinoJson 6 em fluxo, com filtro para metadados e documento estático abaixo de 12 KiB, e descarta respostas acima de 8 KiB. Só publica uma lista depois de validá-la completamente.
+
+## Exibição
+
+A rotação segue `dur_ms` e mantém a posição ao atualizar a lista. A tela de gol tem prioridade e alterna entre 100% e 25% do brilho configurado a cada 250 ms. Em standby, a matriz fica apagada e a tarefa de rede continua. Se a última resposta aceita tiver mais de 90 segundos, a rotação continua com a lista anterior e um pixel vermelho aparece no canto superior direito.

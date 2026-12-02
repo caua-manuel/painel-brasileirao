@@ -72,8 +72,9 @@ Cada fatia é verificável sozinha. O Codex pega qualquer ticket cujos bloqueios
 ## 11 — Firmware: rotação, offline e gol
 **O que entrega:** rotação por `dur_ms`, indicador de dado velho, reconexão e efeito de gol piscante.
 **Bloqueado por:** 10.
-- [ ] Desligar o Wi-Fi mantém a última tela com o ponto vermelho
-- [ ] Gol simulado interrompe a rotação por 3 s
+- [ ] Desligar o Wi-Fi mantém a última lista com o ponto vermelho — pendente de validação na placa
+- [ ] Gol simulado interrompe a rotação e pisca por 3 s no painel — pendente de validação na placa
+- [x] Teste nativo confirma rotação, prioridade do gol, piscar, standby e indicação de atraso
 
 ## 12 — Deploy em produção
 **O que entrega:** passo a passo e pipeline do deploy no Cloudflare Workers, com segredos via `wrangler secret`.

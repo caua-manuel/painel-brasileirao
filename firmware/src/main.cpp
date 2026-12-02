@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <ctime>
 #include <payload.h>
+#include <rotation.h>
 #include "config.h"
 #include "worker_roots.h"
 
@@ -32,6 +33,8 @@ VirtualMatrixPanel_T<HUB75_CHAIN> layout(PANEL_ROWS, PANEL_COLUMNS, MODULE_WIDTH
 
 class MatrixSink final : public panel::PixelSink {
  public:
+  void clear(int, int) override { display.clearScreen(); }
+
   void setPixel(int x, int y, uint8_t red, uint8_t green, uint8_t blue) override {
 #if PANEL_2X2
     layout.drawPixelRGB888(x, y, red, green, blue);
@@ -70,7 +73,8 @@ struct SharedLists {
   panel::DrawList lists[2];
   SemaphoreHandle_t lock;
   unsigned active;
-  uint32_t generation;
+  bool pending;
+  uint32_t receivedAt;
 };
 
 SharedLists shared{};
@@ -170,13 +174,21 @@ void networkTask(void* context) {
     }
 #endif
 
-    // Somente esta tarefa muda o índice ativo. O laço de desenho lê sob o mutex.
-    const unsigned next = 1U - shared.active;
+    // O buffer livre fica reservado até a tarefa de rede publicar a próxima resposta válida.
+    unsigned next;
+    for (;;) {
+      xSemaphoreTake(shared.lock, portMAX_DELAY);
+      const bool pending = shared.pending;
+      next = 1U - shared.active;
+      xSemaphoreGive(shared.lock);
+      if (!pending) break;
+      delay(FRAME_INTERVAL_MS);
+    }
     if (loadPanel(url, shared.lists[next])) {
       pollMs = shared.lists[next].pollMs;
       xSemaphoreTake(shared.lock, portMAX_DELAY);
-      shared.active = next;
-      ++shared.generation;
+      shared.receivedAt = millis();
+      shared.pending = true;
       xSemaphoreGive(shared.lock);
     }
     const uint32_t startedAt = millis();
@@ -204,13 +216,35 @@ void setup() {
 }
 
 void loop() {
-  static uint32_t displayedGeneration = 0;
-  if (displayReady && shared.lock && xSemaphoreTake(shared.lock, 0) == pdTRUE) {
-    if (shared.generation != displayedGeneration) {
+  static panel::Rotation rotation;
+  static panel::FrameState drawn{panel::noScreen, 0, 0, false, false};
+  static int drawnOffset = 0;
+  if (shared.lock && xSemaphoreTake(shared.lock, 0) == pdTRUE) {
+    const uint32_t now = millis();
+    auto frame = rotation.frame(now);
+    bool changed = false;
+    if (shared.pending && (!frame.goal || shared.lists[1U - shared.active].standby)) {
+      shared.active = 1U - shared.active;
+      shared.pending = false;
+      rotation.accept(shared.lists[shared.active], now, shared.receivedAt);
+      frame = rotation.frame(now);
+      changed = true;
+    }
+    if (displayReady) {
+      if (frame.brightness != drawn.brightness) display.setBrightness8(frame.brightness);
       const auto& list = shared.lists[shared.active];
-      if (list.length) panel::render(list.view(0), PANEL_WIDTH, PANEL_HEIGHT, 0, pixels);
-      else display.clearScreen();
-      displayedGeneration = shared.generation;
+      const bool hasScreen = frame.index != panel::noScreen;
+      const auto view = hasScreen ? list.view(frame.index) : panel::ScreenView{};
+      const int offset = view.scrolling ? panel::scrollOffset(view.scroll, frame.elapsed) : 0;
+      if (changed || frame.index != drawn.index || offset != drawnOffset || frame.stale != drawn.stale) {
+        if (hasScreen) panel::render(view, PANEL_WIDTH, PANEL_HEIGHT, frame.elapsed, pixels);
+        else display.clearScreen();
+        if (frame.stale) pixels.setPixel(PANEL_WIDTH - 1, 0, 255, 0, 0);
+        drawn = frame;
+        drawnOffset = offset;
+      } else {
+        drawn.brightness = frame.brightness;
+      }
     }
     xSemaphoreGive(shared.lock);
   }

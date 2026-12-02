@@ -9,6 +9,7 @@ class PixelSink {
  public:
   virtual ~PixelSink() = default;
   virtual void setPixel(int x, int y, uint8_t red, uint8_t green, uint8_t blue) = 0;
+  virtual void clear(int width, int height);
 };
 
 struct Command {
