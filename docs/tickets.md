@@ -55,7 +55,7 @@ Cada fatia é verificável sozinha. O Codex pega qualquer ticket cujos bloqueios
 ## 08 — Conformidade da fonte
 **O que entrega:** o interpretador do simulador e o do firmware (teste nativo) geram os mesmos pixels.
 **Bloqueado por:** 03.
-- [ ] Teste compara os dois para um conjunto de textos e tamanhos, inclusive com recorte e deslocamento da rolagem
+- [x] Teste compara os dois para um conjunto de textos e tamanhos, inclusive com recorte e deslocamento da rolagem
 
 ## 09 — Medição de memória do ESP32 (hardware)
 **O que entrega:** programa de teste com 1 painel: HTTPS ao servidor + DMA da matriz; relatório de heap livre.
