@@ -66,8 +66,8 @@ Cada fatia é verificável sozinha. O Codex pega qualquer ticket cujos bloqueios
 ## 10 — Firmware: consulta e desenho
 **O que entrega:** Wi-Fi, consulta ao servidor, leitura da lista de desenho e desenho no painel.
 **Bloqueado por:** 03, 08, 09.
-- [ ] A tela do servidor aparece no painel igual ao simulador
-- [ ] Nenhuma chamada às APIs de futebol no firmware
+- [ ] A tela do servidor aparece no painel igual ao simulador — pendente de validação na placa
+- [x] Nenhuma chamada às APIs de futebol no firmware
 
 ## 11 — Firmware: rotação, offline e gol
 **O que entrega:** rotação por `dur_ms`, indicador de dado velho, reconexão e efeito de gol piscante.
