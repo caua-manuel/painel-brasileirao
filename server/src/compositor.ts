@@ -78,15 +78,38 @@ export function compose(input: SimulatedMatch | World, [width, height]: Resoluti
 
   function livePage(matches: NonNullable<World['live']>): Screen {
     const cmds = matches.flatMap((match, index): DrawCommand[] => {
-      const y = wide ? 11 + index * 10 : index * 8;
+      const y = 11 + index * 10;
       const status = match.status === 'INT' ? 'INT' : String(match.minute ?? '-');
       const color = match.status === 'INT' ? colors.yellow : colors.green;
       const score = `${match.homeScore ?? '-'}X${match.awayScore ?? '-'}`;
-      if (!wide) return [text(0, y, match.home, colors.white), text(19, y, score, color), text(46, y, match.away, colors.white)];
       return [text(2, y, match.home, colors.white), text(32, y, score, color), text(66, y, match.away, colors.white),
         text(104, y, status, color)];
     });
     return { id: 'ao_vivo', dur_ms: 6000, cmds: [...header('AO VIVO', colors.green, competition.titulo), ...cmds, ...liveIndicator()] };
+  }
+
+  function compactScores(matches: (World['results'][number] & { status?: string })[], id: 'resultados' | 'ao_vivo'): Screen[] {
+    const output: Screen[] = [];
+    const teamWidth = textWidth('ABC');
+    const live = id === 'ao_vivo';
+    let y: number = height;
+    let screen: Screen | undefined;
+    for (const match of matches) {
+      const score = `${match.homeScore ?? '-'}X${match.awayScore ?? '-'}`;
+      const separateScore = textWidth(score) > width - 2 * (teamWidth + 2);
+      const rowHeight = separateScore ? 16 : 8;
+      if (!screen || y + rowHeight > height) {
+        screen = { id, dur_ms: live ? 6000 : 5000, cmds: live ? liveIndicator() : [] };
+        output.push(screen);
+        y = 0;
+      }
+      const color = live ? (match.status === 'INT' ? colors.yellow : colors.green) : colors.gray;
+      screen.cmds.push(text(0, y, match.home, colors.white),
+        text(center(score), y + (separateScore ? 8 : 0), score, color),
+        text(width - teamWidth, y, match.away, colors.white));
+      y += rowHeight;
+    }
+    return output;
   }
 
   function todayScreen(matches: World['agenda']): Screen {
@@ -107,14 +130,12 @@ export function compose(input: SimulatedMatch | World, [width, height]: Resoluti
 
   function resultsScreen(matches: World['results']): Screen {
     const cmds = [...header('RESULTADOS', colors.blue), ...matches.flatMap((match, index) => {
-      const y = wide ? 11 + index * 10 : index * 8;
-      const row = [
-        text(wide ? 2 : 0, y, match.home, colors.white), text(wide ? 26 : 17, y, match.homeScore ?? '-', colors.gray),
-        text(wide ? 39 : 29, y, 'X', colors.gray), text(wide ? 48 : 35, y, match.awayScore ?? '-', colors.gray),
-        text(wide ? 63 : 47, y, match.away, colors.white),
+      const y = 11 + index * 10;
+      return [
+        text(2, y, match.home, colors.white), text(26, y, match.homeScore ?? '-', colors.gray),
+        text(39, y, 'X', colors.gray), text(48, y, match.awayScore ?? '-', colors.gray),
+        text(63, y, match.away, colors.white), text(width - 2 - textWidth('FIM'), y, 'FIM', colors.gray),
       ];
-      if (wide) row.push(text(width - 2 - textWidth('FIM'), y, 'FIM', colors.gray));
-      return row;
     })];
     return { id: 'resultados', dur_ms: 5000, cmds };
   }
@@ -146,8 +167,12 @@ export function compose(input: SimulatedMatch | World, [width, height]: Resoluti
     switch (config.tela_fixa) {
       case 'tabela': return undefined;
       case 'hoje': return world.agenda.length ? todayScreen(world.agenda.slice(0, wide ? 5 : 2)) : undefined;
-      case 'resultados': return world.results.length ? resultsScreen(world.results.slice(0, wide ? 5 : 4)) : undefined;
+      case 'resultados': return resultScreens()[0];
     }
+  }
+
+  function resultScreens(): Screen[] {
+    return wide ? pages(world.results, 5).map(resultsScreen) : compactScores(world.results, 'resultados');
   }
 
   function selectScreens(): Screen[] {
@@ -167,10 +192,11 @@ export function compose(input: SimulatedMatch | World, [width, height]: Resoluti
     if (config.modo === 'so_ao_vivo' && !live.length) return agenda.length ? agenda : [todayScreen([])];
     const telas = world.goal ? [goalScreen(world.goal)] : [];
     if (live.length) {
-      const liveScreens = live.length === 1 ? [liveScreen(live[0])] : pages(live, wide ? 5 : 4).map(livePage);
+      const liveScreens = live.length === 1 ? [liveScreen(live[0])]
+        : wide ? pages(live, 5).map(livePage) : compactScores(live, 'ao_vivo');
       return [...telas, ...liveScreens, ...agenda];
     }
-    const results = pages(world.results, wide ? 5 : 4).map(resultsScreen);
+    const results = resultScreens();
     if (!agenda.length && !results.length) agenda.push(todayScreen([]));
     return [...telas, ...agenda, ...results, ...table];
   }

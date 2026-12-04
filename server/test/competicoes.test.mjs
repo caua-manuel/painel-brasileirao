@@ -9,7 +9,7 @@ import { fakeKV } from './fake-kv.mjs';
 afterEach(() => vi.useRealTimers());
 
 test('siglas de um lote são únicas e independentes da ordem, com exceção local do Coritiba', () => {
-  const teams = [{ id: 1779, tla: 'COR' }, { id: 4241, tla: 'COR' }, { id: 999, tla: 'COR' }];
+  const teams = [{ id: 1779, name: 'SC Corinthians Paulista', tla: 'COR' }, { id: 4241, name: 'Coritiba FBC', tla: 'COR' }, { id: 999, tla: 'COR' }];
   const resolve = competitionAbbreviations('brasileirao', 'fd', teams);
   const reverse = competitionAbbreviations('brasileirao', 'fd', teams.toReversed());
   expect([resolve(1779), resolve(4241)]).toEqual(['COR', 'CFC']);
