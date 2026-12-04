@@ -3,6 +3,7 @@ import { competitionFor } from '../competicoes';
 import { competitionAbbreviations, teamAbbreviation } from '../siglas';
 import { footballDataStatus } from '../status';
 import { brasiliaDateTime, localDateTime, shiftDate } from '../tempo';
+import { logProviderFailure, providerErrorMessage } from './diagnostico';
 
 type Competition = ReturnType<typeof competitionFor>;
 
@@ -75,6 +76,7 @@ export function resultadosRecentes(body: unknown, competition?: Competition): Ma
 export function tabela(body: unknown, competition?: Competition): Standing[] {
   const { standings } = record(body);
   if (!Array.isArray(standings)) return unexpected();
+  if (!standings.length) return [];
   const tables = standings.map(record).filter(value => value.type === 'TOTAL')
     .map(value => value.table).filter(Array.isArray);
   if (!competition && tables[0]?.length !== 20) return unexpected();
@@ -94,11 +96,17 @@ export function tabela(body: unknown, competition?: Competition): Standing[] {
 }
 
 type QueryError = { ok: false; error: 'rate_limit' | 'http' | 'invalid_body' | 'timeout' | 'network'; status?: number };
-export type QueryResult<T> = { ok: true; data: T } | QueryError;
-export type FootballData = ReturnType<typeof createFootballData>;
+export type QueryResult<T> = { ok: true; data: T; seasonEnd?: string } | QueryError;
+export interface FootballData {
+  agenda(now: Date, today?: string): Promise<QueryResult<Match[]>>;
+  results(now: Date, seasonEnd?: string): Promise<QueryResult<Match[]>>;
+  standings(): Promise<QueryResult<Standing[]>>;
+}
 
-export function createFootballData(auth: string, request: typeof fetch = fetch, competition = competitionFor()) {
+export function createFootballData(auth: string, request: typeof fetch = fetch, competition = competitionFor()): FootballData {
+  const token = auth.trim();
   const base = `https://api.football-data.org/v4/competitions/${competition.codigo_fd}/`;
+  const season = competition.id === competitionFor().id ? String(competition.temporada) : undefined;
   let starts: number[] = [];
   let retryAt = 0;
 
@@ -110,10 +118,12 @@ export function createFootballData(auth: string, request: typeof fetch = fetch, 
 
     const url = new URL(path, base);
     url.search = new URLSearchParams(params).toString();
+    const operation = path === 'standings' ? 'tabela' : params.status ? 'resultados' : 'agenda';
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<QueryError>(resolve => {
       timer = setTimeout(() => {
+        logProviderFailure('football-data', operation, 'timeout', token);
         resolve({ ok: false, error: 'timeout' });
         controller.abort();
       }, 5000);
@@ -122,8 +132,10 @@ export function createFootballData(auth: string, request: typeof fetch = fetch, 
     async function read(): Promise<QueryResult<T>> {
       let response: Response;
       try {
-        response = await request(url, { headers: { 'X-Auth-Token': auth }, signal: controller.signal, redirect: 'error' });
-      } catch {
+        // Workers aceita manual e follow. O status 3xx é rejeitado abaixo sem encaminhar o token.
+        response = await request(url, { headers: { 'X-Auth-Token': token }, signal: controller.signal, redirect: 'manual' });
+      } catch (error) {
+        if (!controller.signal.aborted) logProviderFailure('football-data', operation, 'network', token, error);
         return { ok: false, error: 'network' };
       }
       if (response.status === 429) {
@@ -131,12 +143,18 @@ export function createFootballData(auth: string, request: typeof fetch = fetch, 
         const receivedAt = Date.now();
         retryAt = retryAfter && /^\d+$/.test(retryAfter) ? receivedAt + Number(retryAfter) * 1000
           : Math.max(receivedAt + 60_000, Date.parse(retryAfter ?? '') || 0);
+        logProviderFailure('football-data', operation, 'rate_limit', token, await providerErrorMessage(response), 429);
         return { ok: false, error: 'rate_limit', status: 429 };
       }
-      if (!response.ok) return { ok: false, error: 'http', status: response.status };
+      if (!response.ok) {
+        logProviderFailure('football-data', operation, 'http', token, await providerErrorMessage(response), response.status);
+        return { ok: false, error: 'http', status: response.status };
+      }
       try {
+        if (response.status === 204) return { ok: true, data: decode(path === 'standings' ? { standings: [] } : { matches: [] }) };
         return { ok: true, data: decode(await response.json()) };
-      } catch {
+      } catch (error) {
+        if (!controller.signal.aborted) logProviderFailure('football-data', operation, 'invalid_body', token, error, response.status);
         return { ok: false, error: 'invalid_body' };
       }
     }
@@ -153,15 +171,26 @@ export function createFootballData(auth: string, request: typeof fetch = fetch, 
       const dateFrom = competition.fuso.startsWith('Europe/') ? shiftDate(today, -1) : today;
       return query('matches', { dateFrom, dateTo: shiftDate(today, 2) }, body => jogosDaAgenda(body, today, competition));
     },
-    results(now: Date) {
+    results(now: Date, seasonEnd?: string) {
       const today = localDateTime(now, competition.fuso).slice(0, 10);
-      const firstDay = shiftDate(today, -7);
+      const historical = season !== undefined && seasonEnd !== undefined && today > seasonEnd;
+      const lastDay = historical ? seasonEnd : today;
+      const firstDay = shiftDate(lastDay, -7);
       const dateFrom = competition.fuso.startsWith('Europe/') ? shiftDate(firstDay, -1) : firstDay;
-      return query('matches', { dateFrom, dateTo: shiftDate(today, 2), status: 'FINISHED' }, body =>
-        resultadosRecentes(body, competition).filter(match => match.date >= firstDay && match.date <= today).slice(0, 10));
+      const queryParams = { dateFrom, dateTo: shiftDate(lastDay, 2), status: 'FINISHED', ...(historical ? { season } : {}) };
+      return query('matches', queryParams, body =>
+        resultadosRecentes(body, competition).filter(match => match.date >= firstDay && match.date <= lastDay).slice(0, 10));
     },
-    standings() {
-      return query('standings', {}, body => tabela(body, competition));
+    async standings() {
+      const result = await query('standings', season ? { season } : {}, body => {
+        const rows = tabela(body, competition);
+        const metadata = record(body).season;
+        const end = metadata && record(metadata).endDate;
+        const seasonEnd = typeof end === 'string' && end.startsWith(`${season}-`) && /^\d{4}-\d{2}-\d{2}$/.test(end)
+          && Number.isFinite(Date.parse(end)) ? end : undefined;
+        return { rows, seasonEnd };
+      });
+      return result.ok ? { ok: true, data: result.data.rows, seasonEnd: result.data.seasonEnd } : result;
     },
   };
 }

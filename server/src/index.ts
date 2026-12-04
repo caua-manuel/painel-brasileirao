@@ -73,11 +73,17 @@ function daily<T>() {
 function realSource(provider: FootballData, timeZone: string) {
   const results = daily<World['results']>();
   const standings = daily<World['standings']>();
+  let seasonEnd: string | undefined;
   return async (now: Date): Promise<World> => {
     const today = localDateTime(now, timeZone).slice(0, 10);
-    const [agenda, recent, table] = await Promise.all([
-      provider.agenda(now), results(today, () => provider.results(now)), standings(today, provider.standings),
+    const [agenda, table] = await Promise.all([
+      provider.agenda(now), standings(today, async () => {
+        const result = await provider.standings();
+        if (result.ok && result.seasonEnd) seasonEnd = result.seasonEnd;
+        return result;
+      }),
     ]);
+    const recent = await results(today, () => provider.results(now, seasonEnd));
     return {
       mode: 'sem_jogo', agenda: agenda.ok ? agenda.data.filter(match => match.status === 'AGENDADO') : [],
       results: recent ?? [], standings: table ?? [],
@@ -90,8 +96,8 @@ export function createWorker(requestProvider: typeof fetch = fetch) {
   function footballSource(env: Env, id?: CompetitionId) {
     const competition = competitionFor(id);
     const apiFootball = competition.provedor === 'api-football';
-    const token = apiFootball ? env.API_FOOTBALL_KEY : env.FOOTBALL_DATA_TOKEN;
-    if (!token) return undefined;
+    const token = (apiFootball ? env.API_FOOTBALL_KEY : env.FOOTBALL_DATA_TOKEN)?.trim();
+    if (!token || /\s/.test(token)) return undefined;
     let source = sources.get(competition.id);
     if (source?.token !== token || source.kv !== env.PANEL_KV) {
       const quota = apiFootball && env.PANEL_KV ? createQuota(env.PANEL_KV, env) : undefined;
@@ -149,8 +155,8 @@ export function createWorker(requestProvider: typeof fetch = fetch) {
     if (config.simulado || !source) return;
     const now = new Date(event.scheduledTime);
     const quota = createQuota(kv, env, () => now);
-    const key = env.API_FOOTBALL_KEY;
-    const live = key ? {
+    const key = env.API_FOOTBALL_KEY?.trim();
+    const live = key && !/\s/.test(key) ? {
       provider: createApiFootball(key, competitionFor(config.competicao), requestProvider, () => quota.registrar('api-football')),
       remaining: () => quota.remaining('api-football'),
     } : undefined;

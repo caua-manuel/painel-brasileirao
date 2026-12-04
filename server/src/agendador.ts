@@ -12,6 +12,7 @@ function cacheKeys(id = defaultCompetition) {
   return ['schedule', 'agenda', 'results', 'standings'].map(key => `${prefix}:${key}`);
 }
 const freshFor = 360 * minuteMs;
+const retryAfterFailure = 15 * minuteMs;
 
 interface Schedule {
   day: string;
@@ -29,6 +30,9 @@ interface Schedule {
   agendaFailed?: boolean;
   resultsFailed?: boolean;
   standingsFailed?: boolean;
+  agendaRetryAt?: number;
+  dataRetryAt?: number;
+  seasonEnd?: string;
   live?: { matches: Match[]; delayed: boolean };
   goal?: { team: string; at: number };
 }
@@ -70,11 +74,10 @@ function completionOf(matches: Match[], observedAt: number): AgendaState['comple
   return { observedAt, startAt };
 }
 
-async function cachedQuery<T>(kv: PanelKV, key: string, query: () => Promise<QueryResult<T>>): Promise<boolean> {
+async function cachedQuery<T>(kv: PanelKV, key: string, query: () => Promise<QueryResult<T>>): Promise<QueryResult<T>> {
   const result = await query();
-  if (!result.ok) return false;
-  await writeChanged(kv, key, await kv.get(key), result.data);
-  return true;
+  if (result.ok) await writeChanged(kv, key, await kv.get(key), result.data);
+  return result;
 }
 
 export async function refreshPanel(kv: PanelKV, football: FootballData, instant: Date, id?: CompetitionId, live?: LiveSource): Promise<void> {
@@ -86,6 +89,7 @@ export async function refreshPanel(kv: PanelKV, football: FootballData, instant:
   const [storedSchedule, storedAgenda] = await Promise.all([kv.get(scheduleKey), kv.get(agendaKey)]);
   const previous = parseStored<Schedule>(storedSchedule);
   let schedule: Schedule = previous ?? { day };
+  const refreshed: Record<string, number> = {};
   let matches = (parseStored<Match[]>(storedAgenda) ?? []).filter(match => match.date === schedule.day);
   const stateBefore = estadoAgora({ matches, completion: schedule.completion }, instant);
 
@@ -97,6 +101,7 @@ export async function refreshPanel(kv: PanelKV, football: FootballData, instant:
       day, dailyRefresh: schedule.dailyRefresh,
       resultsAt: schedule.resultsAt, standingsAt: schedule.standingsAt,
       resultsFailed: schedule.resultsFailed, standingsFailed: schedule.standingsFailed,
+      dataRetryAt: schedule.dataRetryAt, seasonEnd: schedule.seasonEnd,
     };
     matches = [];
   }
@@ -104,7 +109,8 @@ export async function refreshPanel(kv: PanelKV, football: FootballData, instant:
   const state = estadoAgora({ matches, completion: schedule.completion }, instant);
   const preGame = state === 'PRE_JOGO' ? matches.find(match => match.status === 'AGENDADO'
     && now >= Date.parse(match.utcDate) - 10 * minuteMs && now < Date.parse(match.utcDate))?.id : undefined;
-  const dailyAgenda = state === 'SEM_JOGO' && schedule.day === day && schedule.agendaSlot !== slot;
+  const agendaRetry = schedule.agendaFailed && now >= (schedule.agendaRetryAt ?? 0);
+  const dailyAgenda = state === 'SEM_JOGO' && schedule.day === day && (schedule.agendaSlot !== slot || agendaRetry);
   const preGameAgenda = preGame !== undefined && schedule.preGame !== preGame;
   let fallback = false;
   if (state === 'AO_VIVO') {
@@ -133,10 +139,12 @@ export async function refreshPanel(kv: PanelKV, football: FootballData, instant:
     const agenda = await football.agenda(instant, schedule.day);
     schedule.agendaFailed = !agenda.ok;
     if (agenda.ok) {
+      delete schedule.agendaRetryAt;
       matches = agenda.data;
+      refreshed.agenda = matches.length;
       schedule.agendaAt = now;
       await writeChanged(kv, agendaKey, storedAgenda, matches);
-    }
+    } else schedule.agendaRetryAt = now + retryAfterFailure;
     if (fallback || (!schedule.live && activeMatches(matches, now).length > 0) ||
         (pastDeadlines.length > 0 && schedule.live?.delayed)) {
       const active = activeMatches(matches, now);
@@ -162,23 +170,34 @@ export async function refreshPanel(kv: PanelKV, football: FootballData, instant:
   const postSlot = completion ? Math.floor((now - completion.startAt) / (5 * minuteMs)) : undefined;
   const postRefresh = current === 'POS_JOGO' && postSlot !== schedule.postSlot;
   const finalRefresh = completion && now >= completion.startAt + postDurationMs && !schedule.finalChecked;
-  const dailyRefresh = current === 'SEM_JOGO' && schedule.dailyRefresh !== day;
+  const dataRetry = (schedule.resultsFailed || schedule.standingsFailed) && now >= (schedule.dataRetryAt ?? 0);
+  const dailyRefresh = current === 'SEM_JOGO' && (schedule.dailyRefresh !== day || dataRetry);
 
   if (postRefresh || finalRefresh || dailyRefresh) {
     if (postRefresh) schedule.postSlot = postSlot;
     if (finalRefresh) schedule.finalChecked = true;
     schedule.dailyRefresh = day;
-    const [results, standings] = await Promise.all([
-      cachedQuery(kv, resultsKey, () => football.results(instant)),
-      cachedQuery(kv, standingsKey, football.standings),
-    ]);
-    schedule.resultsFailed = !results;
-    schedule.standingsFailed = !standings;
-    if (results) schedule.resultsAt = now;
-    if (standings) schedule.standingsAt = now;
+    const standings = await cachedQuery(kv, standingsKey, football.standings);
+    if (standings.ok) {
+      if (standings.seasonEnd) schedule.seasonEnd = standings.seasonEnd;
+      schedule.standingsAt = now;
+      refreshed.tabela = standings.data.length;
+    }
+    const results = await cachedQuery(kv, resultsKey, () => football.results(instant, schedule.seasonEnd));
+    if (results.ok) {
+      schedule.resultsAt = now;
+      refreshed.resultados = results.data.length;
+    }
+    schedule.resultsFailed = !results.ok;
+    schedule.standingsFailed = !standings.ok;
+    if (results.ok && standings.ok) delete schedule.dataRetryAt;
+    else schedule.dataRetryAt = now + retryAfterFailure;
   }
 
   await writeChanged(kv, scheduleKey, storedSchedule, schedule);
+  if (Object.keys(refreshed).length) {
+    console.info(JSON.stringify({ event: 'atualizacao_painel', competition: competitionFor(id).id, state: current, ...refreshed }));
+  }
 }
 
 export async function worldFromCache(kv: PanelKV, instant: Date, id?: CompetitionId): Promise<World> {

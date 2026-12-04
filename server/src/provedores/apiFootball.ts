@@ -5,6 +5,7 @@ import { apiFootballStatus } from '../status';
 import { localDateTime, shiftDate } from '../tempo';
 import type { FootballData, QueryResult } from './footballData';
 import type { LiveProvider } from './live';
+import { logProviderFailure } from './diagnostico';
 
 type Competition = ReturnType<typeof competitionFor>;
 type Team = { id: number; name: string };
@@ -37,6 +38,7 @@ export function normalizeFixtures(body: unknown[], competition: Competition): Ma
 
 export function createApiFootball(key: string, competition: Competition, request: typeof fetch,
   reserve: () => Promise<boolean> = async () => true): FootballData & LiveProvider {
+  const token = key.trim();
   const league = String(competition.liga_id_af);
   function params(day: string) {
     // O ano da temporada é o ano em que ela começa.
@@ -48,21 +50,29 @@ export function createApiFootball(key: string, competition: Competition, request
     const url = new URL(path, 'https://v3.football.api-sports.io/');
     url.search = new URLSearchParams(search).toString();
     const signal = AbortSignal.timeout(5000);
+    const operation = search.live ? 'ao_vivo' : path === 'standings' ? 'tabela' : search.from ? 'resultados' : 'agenda';
     try {
-      const response = await request(url, { headers: { 'x-apisports-key': key }, signal, redirect: 'error' });
-      if (response.status === 429) return { ok: false, error: 'rate_limit' };
-      if (!response.ok) return { ok: false, error: 'http', status: response.status };
+      const response = await request(url, { headers: { 'x-apisports-key': token }, signal, redirect: 'manual' });
+      if (!response.ok) {
+        const kind = response.status === 429 ? 'rate_limit' : 'http';
+        logProviderFailure('api-football', operation, kind, token, undefined, response.status);
+        return { ok: false, error: kind, status: response.status };
+      }
       try {
         if (response.status === 204) return { ok: true, data: decode([]) };
         const body = await response.json();
         if (!body || !Array.isArray(body.response) || !body.errors || Object.keys(body.errors).length) {
+          const detail = Object.values(body?.errors ?? {}).filter(value => typeof value === 'string').join('; ');
+          logProviderFailure('api-football', operation, 'invalid_body', token, detail, response.status);
           return { ok: false, error: 'invalid_body' };
         }
         return { ok: true, data: decode(body.response) };
-      } catch {
+      } catch (error) {
+        logProviderFailure('api-football', operation, signal.aborted ? 'timeout' : 'invalid_body', token, error, response.status);
         return { ok: false, error: signal.aborted ? 'timeout' : 'invalid_body' };
       }
-    } catch {
+    } catch (error) {
+      logProviderFailure('api-football', operation, signal.aborted ? 'timeout' : 'network', token, error);
       return { ok: false, error: signal.aborted ? 'timeout' : 'network' };
     }
   }

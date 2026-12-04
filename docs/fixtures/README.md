@@ -8,6 +8,7 @@ As fixtures preservam a estrutura dos provedores necessária para testar siglas,
 | --- | --- |
 | `football-data-matches.json` | `/v4/competitions/BSA/matches`. Jogos de hoje até sete dias à frente, inclusive, em UTC. `dateFrom` e `dateTo` registram os limites enviados ao provedor. `dateTo` é exclusivo. |
 | `football-data-standings.json` | `/v4/competitions/BSA/standings`. Temporada e classificação `TOTAL` das 20 equipes. |
+| `football-data-final-2026.json` | Classificação final e dez resultados reais da rodada 38 do Brasileirão de 2026, usados no teste de entressafra. |
 | `api-football-140-1t.json` | Captura real de uma partida da La Liga em `1H`. |
 | `api-football-140-intervalo-2t.json` | Captura real da mesma partida no intervalo. |
 | `golden/brasileirao-*.json` | Respostas de referência de `/painel` nas duas resoluções. Alterações exigem pedido explícito. |

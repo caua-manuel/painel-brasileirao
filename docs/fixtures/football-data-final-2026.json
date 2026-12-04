@@ -1,0 +1,431 @@
+{
+  "capturedAt": "2026-12-04T21:42:12.489Z",
+  "table": {
+    "season": {
+      "startDate": "2026-01-28",
+      "endDate": "2026-12-02",
+      "currentMatchday": 38
+    },
+    "standings": [
+      {
+        "type": "TOTAL",
+        "table": [
+          {
+            "position": 1,
+            "points": 82,
+            "playedGames": 38,
+            "team": {
+              "id": 1783,
+              "name": "CR Flamengo",
+              "tla": "FLA"
+            }
+          },
+          {
+            "position": 2,
+            "points": 75,
+            "playedGames": 38,
+            "team": {
+              "id": 1769,
+              "name": "SE Palmeiras",
+              "tla": "PAL"
+            }
+          },
+          {
+            "position": 3,
+            "points": 72,
+            "playedGames": 38,
+            "team": {
+              "id": 1771,
+              "name": "Cruzeiro EC",
+              "tla": "CRU"
+            }
+          },
+          {
+            "position": 4,
+            "points": 63,
+            "playedGames": 38,
+            "team": {
+              "id": 1765,
+              "name": "Fluminense FC",
+              "tla": "FLU"
+            }
+          },
+          {
+            "position": 5,
+            "points": 60,
+            "playedGames": 38,
+            "team": {
+              "id": 1777,
+              "name": "EC Bahia",
+              "tla": "BAH"
+            }
+          },
+          {
+            "position": 6,
+            "points": 58,
+            "playedGames": 38,
+            "team": {
+              "id": 1768,
+              "name": "CA Paranaense",
+              "tla": "CAP"
+            }
+          },
+          {
+            "position": 7,
+            "points": 56,
+            "playedGames": 38,
+            "team": {
+              "id": 6685,
+              "name": "Santos FC",
+              "tla": "SAN"
+            }
+          },
+          {
+            "position": 8,
+            "points": 53,
+            "playedGames": 38,
+            "team": {
+              "id": 4286,
+              "name": "RB Bragantino",
+              "tla": "RBB"
+            }
+          },
+          {
+            "position": 9,
+            "points": 53,
+            "playedGames": 38,
+            "team": {
+              "id": 1780,
+              "name": "CR Vasco da Gama",
+              "tla": "VAS"
+            }
+          },
+          {
+            "position": 10,
+            "points": 52,
+            "playedGames": 38,
+            "team": {
+              "id": 1766,
+              "name": "CA Mineiro",
+              "tla": "CAM"
+            }
+          },
+          {
+            "position": 11,
+            "points": 49,
+            "playedGames": 38,
+            "team": {
+              "id": 1776,
+              "name": "São Paulo FC",
+              "tla": "PAU"
+            }
+          },
+          {
+            "position": 12,
+            "points": 47,
+            "playedGames": 38,
+            "team": {
+              "id": 1779,
+              "name": "SC Corinthians Paulista",
+              "tla": "COR"
+            }
+          },
+          {
+            "position": 13,
+            "points": 47,
+            "playedGames": 38,
+            "team": {
+              "id": 4241,
+              "name": "Coritiba FBC",
+              "tla": "COR"
+            }
+          },
+          {
+            "position": 14,
+            "points": 44,
+            "playedGames": 38,
+            "team": {
+              "id": 1767,
+              "name": "Grêmio FBPA",
+              "tla": "FBP"
+            }
+          },
+          {
+            "position": 15,
+            "points": 44,
+            "playedGames": 38,
+            "team": {
+              "id": 4364,
+              "name": "Mirassol FC",
+              "tla": "MIR"
+            }
+          },
+          {
+            "position": 16,
+            "points": 44,
+            "playedGames": 38,
+            "team": {
+              "id": 1782,
+              "name": "EC Vitória",
+              "tla": "VIT"
+            }
+          },
+          {
+            "position": 17,
+            "points": 43,
+            "playedGames": 38,
+            "team": {
+              "id": 1770,
+              "name": "Botafogo FR",
+              "tla": "BOT"
+            }
+          },
+          {
+            "position": 18,
+            "points": 41,
+            "playedGames": 38,
+            "team": {
+              "id": 6684,
+              "name": "SC Internacional",
+              "tla": "SCI"
+            }
+          },
+          {
+            "position": 19,
+            "points": 32,
+            "playedGames": 38,
+            "team": {
+              "id": 4287,
+              "name": "Clube do Remo",
+              "tla": "CRE"
+            }
+          },
+          {
+            "position": 20,
+            "points": 25,
+            "playedGames": 38,
+            "team": {
+              "id": 1772,
+              "name": "Chapecoense AF",
+              "tla": "CHA"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "results": {
+    "matches": [
+      {
+        "id": 555110,
+        "utcDate": "2026-12-03T00:30:00Z",
+        "status": "FINISHED",
+        "score": {
+          "fullTime": {
+            "home": 1,
+            "away": 1
+          }
+        },
+        "homeTeam": {
+          "id": 1768,
+          "name": "CA Paranaense",
+          "tla": "CAP"
+        },
+        "awayTeam": {
+          "id": 1776,
+          "name": "São Paulo FC",
+          "tla": "PAU"
+        }
+      },
+      {
+        "id": 555111,
+        "utcDate": "2026-12-03T00:30:00Z",
+        "status": "FINISHED",
+        "score": {
+          "fullTime": {
+            "home": 2,
+            "away": 1
+          }
+        },
+        "homeTeam": {
+          "id": 1777,
+          "name": "EC Bahia",
+          "tla": "BAH"
+        },
+        "awayTeam": {
+          "id": 1766,
+          "name": "CA Mineiro",
+          "tla": "CAM"
+        }
+      },
+      {
+        "id": 555112,
+        "utcDate": "2026-12-03T00:30:00Z",
+        "status": "FINISHED",
+        "score": {
+          "fullTime": {
+            "home": 2,
+            "away": 1
+          }
+        },
+        "homeTeam": {
+          "id": 4286,
+          "name": "RB Bragantino",
+          "tla": "RBB"
+        },
+        "awayTeam": {
+          "id": 1765,
+          "name": "Fluminense FC",
+          "tla": "FLU"
+        }
+      },
+      {
+        "id": 555113,
+        "utcDate": "2026-12-03T00:30:00Z",
+        "status": "FINISHED",
+        "score": {
+          "fullTime": {
+            "home": 3,
+            "away": 2
+          }
+        },
+        "homeTeam": {
+          "id": 1771,
+          "name": "Cruzeiro EC",
+          "tla": "CRU"
+        },
+        "awayTeam": {
+          "id": 6684,
+          "name": "SC Internacional",
+          "tla": "SCI"
+        }
+      },
+      {
+        "id": 555114,
+        "utcDate": "2026-12-03T00:30:00Z",
+        "status": "FINISHED",
+        "score": {
+          "fullTime": {
+            "home": 0,
+            "away": 0
+          }
+        },
+        "homeTeam": {
+          "id": 1783,
+          "name": "CR Flamengo",
+          "tla": "FLA"
+        },
+        "awayTeam": {
+          "id": 1772,
+          "name": "Chapecoense AF",
+          "tla": "CHA"
+        }
+      },
+      {
+        "id": 555115,
+        "utcDate": "2026-12-03T00:30:00Z",
+        "status": "FINISHED",
+        "score": {
+          "fullTime": {
+            "home": 1,
+            "away": 0
+          }
+        },
+        "homeTeam": {
+          "id": 1767,
+          "name": "Grêmio FBPA",
+          "tla": "FBP"
+        },
+        "awayTeam": {
+          "id": 4364,
+          "name": "Mirassol FC",
+          "tla": "MIR"
+        }
+      },
+      {
+        "id": 555116,
+        "utcDate": "2026-12-03T00:30:00Z",
+        "status": "FINISHED",
+        "score": {
+          "fullTime": {
+            "home": 1,
+            "away": 1
+          }
+        },
+        "homeTeam": {
+          "id": 1769,
+          "name": "SE Palmeiras",
+          "tla": "PAL"
+        },
+        "awayTeam": {
+          "id": 4241,
+          "name": "Coritiba FBC",
+          "tla": "COR"
+        }
+      },
+      {
+        "id": 555117,
+        "utcDate": "2026-12-03T00:30:00Z",
+        "status": "FINISHED",
+        "score": {
+          "fullTime": {
+            "home": 0,
+            "away": 3
+          }
+        },
+        "homeTeam": {
+          "id": 4287,
+          "name": "Clube do Remo",
+          "tla": "CRE"
+        },
+        "awayTeam": {
+          "id": 1779,
+          "name": "SC Corinthians Paulista",
+          "tla": "COR"
+        }
+      },
+      {
+        "id": 555118,
+        "utcDate": "2026-12-03T00:30:00Z",
+        "status": "FINISHED",
+        "score": {
+          "fullTime": {
+            "home": 4,
+            "away": 0
+          }
+        },
+        "homeTeam": {
+          "id": 6685,
+          "name": "Santos FC",
+          "tla": "SAN"
+        },
+        "awayTeam": {
+          "id": 1770,
+          "name": "Botafogo FR",
+          "tla": "BOT"
+        }
+      },
+      {
+        "id": 555119,
+        "utcDate": "2026-12-03T00:30:00Z",
+        "status": "FINISHED",
+        "score": {
+          "fullTime": {
+            "home": 3,
+            "away": 0
+          }
+        },
+        "homeTeam": {
+          "id": 1780,
+          "name": "CR Vasco da Gama",
+          "tla": "VAS"
+        },
+        "awayTeam": {
+          "id": 1782,
+          "name": "EC Vitória",
+          "tla": "VIT"
+        }
+      }
+    ]
+  }
+}
