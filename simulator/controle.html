@@ -47,6 +47,17 @@
     <fieldset>
       <legend>Configuração do painel</legend>
       <div class="grid">
+        <label>Competição
+          <select id="competicao">
+            <option value="brasileirao">Brasileirão Série A</option>
+            <option value="libertadores">Libertadores</option>
+            <option value="sul-americana">Sul-Americana</option>
+            <option value="copa-do-brasil">Copa do Brasil</option>
+            <option value="premier-league">Premier League</option>
+            <option value="la-liga">La Liga</option>
+            <option value="champions">Champions League</option>
+          </select>
+        </label>
         <label>Modo
           <select id="modo">
             <option value="auto">Rotação automática</option>
@@ -121,6 +132,7 @@
       rolagem_px_s: byId('rolagem_px_s').valueAsNumber,
       simulado: byId('simulado').checked,
       standby: byId('standby').checked,
+      competicao: byId('competicao').value,
     };
   }
 
@@ -129,7 +141,7 @@
     for (const [field, current] of Object.entries(readForm())) {
       const control = byId(field);
       if (typeof current === 'boolean') control.checked = config[field];
-      else control.value = config[field];
+      else control.value = field === 'competicao' ? config[field] ?? 'brasileirao' : config[field];
     }
   }
 

@@ -1,13 +1,15 @@
 import { refreshPanel, worldFromCache } from './agendador';
 import { compose } from './compositor';
+import { competitionFor, type CompetitionId } from './competicoes';
 import { validarConfig, type Config } from './config';
 import { isPanelAdmin, readConfig, saveConfig } from './config-storage';
-import type { QuotaEnv } from './cota';
+import { createQuota, type QuotaEnv } from './cota';
 import type { PanelKV } from './kv';
 import type { World } from './mundo';
 import { createFootballData, type FootballData, type QueryResult } from './provedores/footballData';
+import { createApiFootball } from './provedores/apiFootball';
 import { simulate, type SimulatedMatch } from './simulado';
-import { brasiliaDateTime } from './tempo';
+import { localDateTime } from './tempo';
 import type { Resolution } from './types';
 
 const cors = {
@@ -18,12 +20,13 @@ const cors = {
 const noStore = { ...cors, 'Cache-Control': 'no-store' };
 
 export function selectMatch(now: Date, config: Config, loadRealMatch?: (now: Date) => SimulatedMatch): SimulatedMatch {
-  return config.simulado || !loadRealMatch ? simulate(now) : loadRealMatch(now);
+  return config.simulado || !loadRealMatch ? simulate(now, config.competicao) : loadRealMatch(now);
 }
 
 interface Env extends QuotaEnv {
   MODO_SIMULADO?: string;
   FOOTBALL_DATA_TOKEN?: string;
+  API_FOOTBALL_KEY?: string;
   PAINEL_ADMIN_TOKEN?: string;
   PANEL_KV?: PanelKV;
 }
@@ -67,11 +70,11 @@ function daily<T>() {
   };
 }
 
-function realSource(provider: FootballData) {
+function realSource(provider: FootballData, timeZone: string) {
   const results = daily<World['results']>();
   const standings = daily<World['standings']>();
   return async (now: Date): Promise<World> => {
-    const today = brasiliaDateTime(now).slice(0, 10);
+    const today = localDateTime(now, timeZone).slice(0, 10);
     const [agenda, recent, table] = await Promise.all([
       provider.agenda(now), results(today, () => provider.results(now)), standings(today, provider.standings),
     ]);
@@ -83,13 +86,22 @@ function realSource(provider: FootballData) {
 }
 
 export function createWorker(requestProvider: typeof fetch = fetch) {
-  let real: { token: string; football: FootballData; load: ReturnType<typeof realSource> } | undefined;
-  function footballSource(token: string) {
-    if (real?.token !== token) {
-      const football = createFootballData(token, requestProvider);
-      real = { token, football, load: realSource(football) };
+  const sources = new Map<string, { token: string; football: FootballData; load: ReturnType<typeof realSource>; kv?: PanelKV }>();
+  function footballSource(env: Env, id?: CompetitionId) {
+    const competition = competitionFor(id);
+    const apiFootball = competition.provedor === 'api-football';
+    const token = apiFootball ? env.API_FOOTBALL_KEY : env.FOOTBALL_DATA_TOKEN;
+    if (!token) return undefined;
+    let source = sources.get(competition.id);
+    if (source?.token !== token || source.kv !== env.PANEL_KV) {
+      const quota = apiFootball && env.PANEL_KV ? createQuota(env.PANEL_KV, env) : undefined;
+      const football = apiFootball
+        ? createApiFootball(token, competition, requestProvider, quota && (() => quota.registrar('api-football')))
+        : createFootballData(token, requestProvider, competition);
+      source = { token, football, load: realSource(football, competition.fuso), kv: env.PANEL_KV };
+      sources.set(competition.id, source);
     }
-    return real;
+    return source;
   }
 
   async function fetchPanel(request: Request, env: Env = {}): Promise<Response> {
@@ -115,14 +127,14 @@ export function createWorker(requestProvider: typeof fetch = fetch) {
 
     const now = new Date();
     const config = await readConfig(env.PANEL_KV);
-    const token = env.FOOTBALL_DATA_TOKEN;
     let world: World | SimulatedMatch;
     if (env.MODO_SIMULADO === '1' || config.simulado) {
       world = selectMatch(now, config);
     } else if (env.PANEL_KV) {
-      world = await worldFromCache(env.PANEL_KV, now);
+      world = await worldFromCache(env.PANEL_KV, now, config.competicao);
     } else {
-      world = token ? await footballSource(token).load(now) : selectMatch(now, config);
+      const provider = footballSource(env, config.competicao);
+      world = provider ? await provider.load(now) : selectMatch(now, config);
     }
     return Response.json(compose(world, resolution, now, config), {
       headers: noStore,
@@ -130,9 +142,11 @@ export function createWorker(requestProvider: typeof fetch = fetch) {
   }
 
   async function scheduled(event: { scheduledTime: number }, env: Env): Promise<void> {
-    const { PANEL_KV: kv, FOOTBALL_DATA_TOKEN: token } = env;
-    if (!kv || !token || env.MODO_SIMULADO === '1') return;
-    await refreshPanel(kv, footballSource(token).football, new Date(event.scheduledTime));
+    const { PANEL_KV: kv } = env;
+    if (!kv || env.MODO_SIMULADO === '1') return;
+    const config = await readConfig(kv);
+    const source = footballSource(env, config.competicao);
+    if (!config.simulado && source) await refreshPanel(kv, source.football, new Date(event.scheduledTime), config.competicao);
   }
 
   return { fetch: fetchPanel, scheduled };

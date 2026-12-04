@@ -1,15 +1,16 @@
 import { estadoAgora, isTerminal, liveDeadlineMs, minuteMs, postDurationMs, type AgendaState } from './estado';
+import { competitionFor, defaultCompetition, type CompetitionId } from './competicoes';
 import { parseStored, writeChanged, type PanelKV } from './kv';
 import type { Match, Standing } from './match';
 import type { World } from './mundo';
 import type { FootballData, QueryResult } from './provedores/footballData';
 import { nullLiveProvider } from './provedores/live';
-import { brasiliaDateTime } from './tempo';
+import { localDateTime } from './tempo';
 
-const agendaKey = 'football:agenda';
-const resultsKey = 'football:results';
-const standingsKey = 'football:standings';
-const scheduleKey = 'football:schedule';
+function cacheKeys(id = defaultCompetition) {
+  const prefix = id === defaultCompetition ? 'football' : `football:${id}`;
+  return ['schedule', 'agenda', 'results', 'standings'].map(key => `${prefix}:${key}`);
+}
 const freshFor = 360 * minuteMs;
 
 interface Schedule {
@@ -53,9 +54,10 @@ async function cachedQuery<T>(kv: PanelKV, key: string, query: () => Promise<Que
   return true;
 }
 
-export async function refreshPanel(kv: PanelKV, football: FootballData, instant: Date): Promise<void> {
+export async function refreshPanel(kv: PanelKV, football: FootballData, instant: Date, id?: CompetitionId): Promise<void> {
+  const [scheduleKey, agendaKey, resultsKey, standingsKey] = cacheKeys(id);
   const now = instant.getTime();
-  const local = brasiliaDateTime(instant);
+  const local = localDateTime(instant, competitionFor(id).fuso);
   const day = local.slice(0, 10);
   const slot = Math.floor(Number(local.slice(11, 13)) / 8);
   const [storedSchedule, storedAgenda] = await Promise.all([kv.get(scheduleKey), kv.get(agendaKey)]);
@@ -132,16 +134,16 @@ export async function refreshPanel(kv: PanelKV, football: FootballData, instant:
   await writeChanged(kv, scheduleKey, storedSchedule, schedule);
 }
 
-export async function worldFromCache(kv: PanelKV, instant: Date): Promise<World> {
+export async function worldFromCache(kv: PanelKV, instant: Date, id?: CompetitionId): Promise<World> {
   const now = instant.getTime();
-  const keys = [scheduleKey, agendaKey, resultsKey, standingsKey];
+  const keys = cacheKeys(id);
   const [rawSchedule, rawAgenda, rawResults, rawStandings] = await Promise.all(keys.map(key => kv.get(key)));
   const schedule = parseStored<Schedule>(rawSchedule);
   const usable = (updatedAt?: number, failed?: boolean) => updatedAt !== undefined && (!failed || now - updatedAt <= freshFor);
   const matches = usable(schedule?.agendaAt, schedule?.agendaFailed)
     ? (parseStored<Match[]>(rawAgenda) ?? []).filter(match => match.date === schedule?.day) : [];
   const state = estadoAgora({ matches, completion: schedule?.completion }, instant);
-  const today = brasiliaDateTime(instant).slice(0, 10);
+  const today = localDateTime(instant, competitionFor(id).fuso).slice(0, 10);
   return {
     mode: state.toLowerCase() as World['mode'],
     agenda: matches.filter(match => match.status === 'AGENDADO' && (match.date === today || state === 'AO_VIVO')),
