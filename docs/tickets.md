@@ -47,10 +47,10 @@ Cada fatia é verificável sozinha. O Codex pega qualquer ticket cujos bloqueios
 - [x] Escritas dos dados no KV só quando o conteúdo muda
 
 ## 07 — Ao vivo real e efeito de gol
-**O que entrega:** adaptador API-Football `live=all` filtrado pela liga 71; tela ao vivo; efeito de gol quando o placar muda; fallback para football-data.
+**O que entrega:** adaptador API-Football `live=all` filtrado pela competição ativa, tela ao vivo, efeito de gol e fallback para football-data.
 **Bloqueado por:** 06.
-- [ ] Fixture ao vivo gera a tela esperada (snapshot)
-- [ ] Cota esgotada ativa o fallback e o ponto âmbar
+- [x] Fixture ao vivo gera a tela esperada (snapshot)
+- [x] Cota esgotada ativa o fallback e o ponto âmbar
 
 ## 08 — Conformidade da fonte
 **O que entrega:** o interpretador do simulador e o do firmware (teste nativo) geram os mesmos pixels.

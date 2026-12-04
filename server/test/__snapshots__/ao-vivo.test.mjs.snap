@@ -1,0 +1,189 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`captura real gera tela ao vivo nas duas resoluções, com gol temporário > 64x32 1`] = `
+[
+  {
+    "cmds": [
+      [
+        "text",
+        9,
+        2,
+        "GOL!",
+        "#FFD000",
+        2,
+      ],
+      [
+        "text",
+        15,
+        17,
+        "ALA",
+        "#FFFFFF",
+        2,
+      ],
+    ],
+    "dur_ms": 3000,
+    "id": "gol",
+    "piscar": true,
+  },
+  {
+    "cmds": [
+      [
+        "text",
+        1,
+        2,
+        "ALA",
+        "#FFFFFF",
+        1,
+      ],
+      [
+        "text",
+        46,
+        2,
+        "ESP",
+        "#FFFFFF",
+        1,
+      ],
+      [
+        "text",
+        16,
+        9,
+        "1",
+        "#00E050",
+        2,
+      ],
+      [
+        "text",
+        30,
+        12,
+        "X",
+        "#8C8C8C",
+        1,
+      ],
+      [
+        "text",
+        38,
+        9,
+        "1",
+        "#00E050",
+        2,
+      ],
+      [
+        "text",
+        23,
+        24,
+        "45'",
+        "#00E050",
+        1,
+      ],
+    ],
+    "dur_ms": 9000,
+    "id": "ao_vivo",
+  },
+]
+`;
+
+exports[`captura real gera tela ao vivo nas duas resoluções, com gol temporário > 128x64 1`] = `
+[
+  {
+    "cmds": [
+      [
+        "text",
+        29,
+        10,
+        "GOL!",
+        "#FFD000",
+        3,
+      ],
+      [
+        "text",
+        47,
+        42,
+        "ALA",
+        "#FFFFFF",
+        2,
+      ],
+    ],
+    "dur_ms": 3000,
+    "id": "gol",
+    "piscar": true,
+  },
+  {
+    "cmds": [
+      [
+        "rect",
+        0,
+        0,
+        128,
+        9,
+        "#0B2A18",
+      ],
+      [
+        "text",
+        2,
+        1,
+        "AO VIVO",
+        "#00E050",
+        1,
+      ],
+      [
+        "text",
+        85,
+        1,
+        "LA LIGA",
+        "#8C8C8C",
+        1,
+      ],
+      [
+        "text",
+        4,
+        14,
+        "ALA",
+        "#FFFFFF",
+        2,
+      ],
+      [
+        "text",
+        90,
+        14,
+        "ESP",
+        "#FFFFFF",
+        2,
+      ],
+      [
+        "text",
+        37,
+        32,
+        "1",
+        "#00E050",
+        3,
+      ],
+      [
+        "text",
+        59,
+        39,
+        "X",
+        "#8C8C8C",
+        2,
+      ],
+      [
+        "text",
+        76,
+        32,
+        "1",
+        "#00E050",
+        3,
+      ],
+      [
+        "text",
+        55,
+        55,
+        "45'",
+        "#00E050",
+        1,
+      ],
+    ],
+    "dur_ms": 9000,
+    "id": "ao_vivo",
+  },
+]
+`;

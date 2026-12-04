@@ -8,7 +8,7 @@ const footballDataStatuses: ReadonlyMap<string, MatchStatus> = new Map([
 
 const apiFootballStatuses: ReadonlyMap<string, MatchStatus> = new Map([
   ['NS', 'AGENDADO'], ['TBD', 'AGENDADO'], ['1H', '1T'], ['HT', 'INT'], ['2H', '2T'], ['FT', 'ENCERRADO'],
-  ['ET', '2T'], ['BT', 'INT'], ['P', '2T'], ['AET', 'ENCERRADO'], ['PEN', 'ENCERRADO'],
+  ['ET', '2T'], ['BT', 'INT'], ['P', '2T'], ['LIVE', '1T'], ['AET', 'ENCERRADO'], ['PEN', 'ENCERRADO'],
   ['AWD', 'ENCERRADO'], ['WO', 'ENCERRADO'], ['INT', 'ADIADO'],
   ['PST', 'ADIADO'], ['SUSP', 'ADIADO'], ['CANC', 'ADIADO'], ['ABD', 'ADIADO'],
 ]);

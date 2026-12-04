@@ -22,7 +22,7 @@ const simulatedStandings = teams.map((team, index) => ({
 function simulatedWorld(match: SimulatedMatch, useDefaultTable: boolean): World {
   return {
     mode: match.mode, goal: match.goal,
-    live: match.mode === 'ao_vivo' ? match : undefined,
+    live: match.mode === 'ao_vivo' ? [match] : [],
     agenda: match.status === 'AGENDADO' ? [match] : [],
     results: match.status === 'ENCERRADO' ? [match] : [],
     standings: useDefaultTable ? simulatedStandings : [],
@@ -52,25 +52,41 @@ export function compose(input: SimulatedMatch | World, [width, height]: Resoluti
     ] };
   }
 
-  function liveScreen(match: SimulatedMatch): Screen {
+  const liveIndicator = (): DrawCommand[] => world.liveDelayed ? [['rect', width - 2, 0, 2, 2, colors.gold]] : [];
+
+  function liveScreen(match: NonNullable<World['live']>[number]): Screen {
     const color = match.status === 'INT' ? colors.yellow : colors.green;
-    const minute = match.status === 'INT' ? 'INTERVALO' : `${match.minute}'`;
+    const minute = match.status === 'INT' ? 'INTERVALO' : (match.minute === null ? '-' : `${match.minute}'`);
     const teamSize = wide ? 2 : 1;
     const scoreSize = wide ? 3 : 2;
     const teamY = wide ? 14 : 2;
     const scoreY = wide ? 32 : 9;
     const margin = wide ? 4 : 1;
     const gap = wide ? 12 : 6;
-    const homeScore = String(match.homeScore);
+    const homeScore = String(match.homeScore ?? '-');
     return { id: 'ao_vivo', dur_ms: 9000, cmds: [
       ...header('AO VIVO', colors.green, competition.titulo),
       text(margin, teamY, match.home, colors.white, teamSize),
       text(width - margin - textWidth(match.away, teamSize), teamY, match.away, colors.white, teamSize),
       text(width / 2 - gap - textWidth(homeScore, scoreSize), scoreY, homeScore, color, scoreSize),
       text(width / 2 - (wide ? 5 : 2), scoreY + (wide ? 7 : 3), 'X', colors.gray, teamSize),
-      text(width / 2 + gap, scoreY, match.awayScore, color, scoreSize),
+      text(width / 2 + gap, scoreY, match.awayScore ?? '-', color, scoreSize),
       text(center(minute), wide ? 55 : 24, minute, color),
+      ...liveIndicator(),
     ] };
+  }
+
+  function livePage(matches: NonNullable<World['live']>): Screen {
+    const cmds = matches.flatMap((match, index): DrawCommand[] => {
+      const y = wide ? 11 + index * 10 : index * 8;
+      const status = match.status === 'INT' ? 'INT' : String(match.minute ?? '-');
+      const color = match.status === 'INT' ? colors.yellow : colors.green;
+      const score = `${match.homeScore ?? '-'}X${match.awayScore ?? '-'}`;
+      if (!wide) return [text(0, y, match.home, colors.white), text(19, y, score, color), text(46, y, match.away, colors.white)];
+      return [text(2, y, match.home, colors.white), text(32, y, score, color), text(66, y, match.away, colors.white),
+        text(104, y, status, color)];
+    });
+    return { id: 'ao_vivo', dur_ms: 6000, cmds: [...header('AO VIVO', colors.green, competition.titulo), ...cmds, ...liveIndicator()] };
   }
 
   function todayScreen(matches: World['agenda']): Screen {
@@ -147,9 +163,13 @@ export function compose(input: SimulatedMatch | World, [width, height]: Resoluti
     }
 
     const agenda = pages(world.agenda, wide ? 5 : 2).map(todayScreen);
-    if (config.modo === 'so_ao_vivo' && !world.live) return agenda.length ? agenda : [todayScreen([])];
+    const live = world.live ?? [];
+    if (config.modo === 'so_ao_vivo' && !live.length) return agenda.length ? agenda : [todayScreen([])];
     const telas = world.goal ? [goalScreen(world.goal)] : [];
-    if (world.live) return [...telas, liveScreen(world.live), ...agenda];
+    if (live.length) {
+      const liveScreens = live.length === 1 ? [liveScreen(live[0])] : pages(live, wide ? 5 : 4).map(livePage);
+      return [...telas, ...liveScreens, ...agenda];
+    }
     const results = pages(world.results, wide ? 5 : 4).map(resultsScreen);
     if (!agenda.length && !results.length) agenda.push(todayScreen([]));
     return [...telas, ...agenda, ...results, ...table];

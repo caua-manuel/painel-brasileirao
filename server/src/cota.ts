@@ -11,6 +11,9 @@ export function createQuota(kv: PanelKV, env?: QuotaEnv, clock: () => Date = () 
   let queue = Promise.resolve();
 
   return {
+    async remaining(provider: Provider): Promise<number> {
+      return Math.max(0, limit - (await readStored<number>(kv, key(provider)) ?? 0));
+    },
     async podeConsultar(provider: Provider): Promise<boolean> {
       const used = await readStored<number>(kv, key(provider)) ?? 0;
       return used < limit;

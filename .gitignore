@@ -1,6 +1,9 @@
 .env
 .dev.vars
+.painel-admin-token
+.painel-admin-token.next
 secrets.h
 node_modules/
 .wrangler/
+/server/.gravacoes/
 .pio/

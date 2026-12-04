@@ -58,6 +58,8 @@ Quando `competicao` é omitida, a resposta mantém o formato original e usa o Br
 | `rolagem` | Objeto opcional com os parâmetros da rolagem vertical. |
 | `piscar` | Booleano opcional. `true` começa no brilho configurado e alterna entre 100% e 25% desse brilho a cada 250 ms. A tela de `gol`, quando presente, vem primeiro e dura 3.000 ms. |
 
+A tela `ao_vivo` mostra um ponto âmbar quando usa o placar da football-data.org como fallback. Um aumento de placar observado no mesmo jogo e provedor deixa a tela `gol` disponível na resposta por até 60 segundos para que clientes em consulta periódica a recebam.
+
 ## Comandos e limites
 
 - `["rect", x, y, w, h, "#RRGGBB"]` preenche um retângulo de `w` por `h` pixels. `[x, y]` é o canto superior esquerdo.

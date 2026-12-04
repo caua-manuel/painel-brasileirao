@@ -1,10 +1,14 @@
 name = "painel-brasileirao"
 main = "src/index.ts"
 compatibility_date = "2025-09-01"
+workers_dev = true
 
-# [[kv_namespaces]]
-# binding = "PANEL_KV"
-# id = "<ID_DO_NAMESPACE>"
+[vars]
+MODO_SIMULADO = "0"
 
-# [triggers]
-# crons = ["* * * * *"]
+[[kv_namespaces]]
+binding = "PANEL_KV"
+id = "8538a5f7de324704bf33880315618a8d"
+
+[triggers]
+crons = ["* * * * *"]

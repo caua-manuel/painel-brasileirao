@@ -18,7 +18,7 @@ Legenda: **[OK]** testado/documentado · **[?]** incerto, tem ticket para medir.
 
 ```
 football-data.org ──(agenda, resultados, tabela; poucas vezes/dia)──┐
-API-Football live=all ──(só no estado AO_VIVO; filtra liga 71)──────┤
+API-Football live=all ──(só em AO_VIVO; filtra a competição ativa)───┤
                                                                      v
                                    Worker (cron 1 min)  ->  KV: jogos normalizados, tabela, cota
                                                                      |
@@ -42,14 +42,14 @@ Módulos do servidor (profundos, com interface pequena):
 |---|---|---|---|
 | SEM_JOGO | Não há jogo hoje (ou todos acabaram há > 15 min) | Chega 10 min antes do primeiro jogo | football-data: agenda 3×/dia (adiamentos), resultados e tabela 1×/dia. API-Football: 0 |
 | PRÉ_JOGO | 10 min antes do próximo jogo | Chega o horário previsto ou aparece status 1T, INT ou 2T | football-data: agenda 1× por entrada. API-Football: 0 |
-| AO_VIVO | Chega o horário previsto mesmo com status AGENDADO ou aparece 1T, INT ou 2T | Todos os jogos do dia ENCERRADO ou ADIADO. Se um jogo passar de 3h30 após o início previsto, reconsulta a agenda e sai de AO_VIVO caso já não haja outro jogo elegível | football-data: agenda a cada 2 min a partir do horário previsto enquanto o status estiver AGENDADO, mesmo após 30 min, mantendo a partida na tela `hoje`. Com o provedor ao vivo ainda nulo, mantém essa frequência para observar o fim. No ticket 07, API-Football `live=all` entra a cada N min, onde N = máx(2, minutos de jogo restantes ÷ cota restante), com arredondamento para cima. |
+| AO_VIVO | Chega o horário previsto mesmo com status AGENDADO ou aparece 1T, INT ou 2T | Todos os jogos do dia ENCERRADO ou ADIADO. Se um jogo passar de 3h30 após o início previsto, reconsulta a agenda e sai de AO_VIVO caso já não haja outro jogo elegível | API-Football `live=all` a cada N min, onde N = máx(2, minutos de jogo restantes estimados ÷ cota restante), com arredondamento para cima. A agenda do provedor principal entra quando faltam partidas ao vivo, ocorre uma falha ou a cota acaba. |
 | PÓS_JOGO | Primeira observação de que todos os jogos do dia estão ENCERRADO ou ADIADO. O cron guarda o instante no KV e usa a hora de atualização do último término conhecido quando o provedor informa o horário de todos e ele é anterior à observação | 15 min após esse marco | football-data: resultados e tabela a cada 5 min (máx. 3× durante o estado), com uma última consulta na saída para SEM_JOGO |
 
 Orçamento: com 90 consultas e um bloco de jogos de ~5,5 h (330 min), N ≈ 3,7 min. Com um jogo isolado de ~110 min, N ≈ 2 min (piso do cron). A cota restante é lida do KV a cada ciclo.
 
 Os resultados recentes incluem partidas `FINISHED` de hoje menos 7 até hoje, inclusive, em datas de Brasília. A consulta em UTC cobre também o dia seguinte para incluir os jogos da noite e aplica o limite final exclusivo. O servidor filtra pelo dia de Brasília, ordena do mais recente para o mais antigo e guarda até 10 partidas. O painel 128×64 mostra até duas páginas de cinco resultados. A atualização é diária fora de jogos e ocorre a cada 5 minutos no PÓS_JOGO, até três vezes.
 
-O cron consulta a agenda nos blocos de 00h, 08h e 16h de Brasília em SEM_JOGO e segue o dia da partida quando ela atravessa a meia-noite. Grava os dados de agenda, resultados e tabela no KV só quando o conteúdo muda. Uma chave separada guarda o horário da última consulta, a cadência e o início do pós-jogo. A cota diária `COTA_API_FOOTBALL` tem padrão de 90 e vira à meia-noite UTC. O cron terá uma única origem de consultas ao vivo quando o adaptador for implementado.
+O cron consulta a agenda nos blocos de 00h, 08h e 16h do fuso da competição ativa em SEM_JOGO e segue o dia da partida quando ela atravessa a meia-noite. Grava os dados de cada competição no KV só quando o conteúdo muda. Uma chave separada guarda a cadência, o placar ao vivo e o início do pós-jogo. A cota diária `COTA_API_FOOTBALL` tem padrão de 90 e vira à meia-noite UTC.
 
 ## 3. Contrato JSON servidor → ESP32 (versão 1)
 
@@ -61,6 +61,14 @@ O cron consulta a agenda nos blocos de 00h, 08h e 16h de Brasília em SEM_JOGO e
   "gerado_em": "2026-12-02T21:12:30-03:00",
   "modo": "ao_vivo",
   "proxima_consulta_s": 20,
+  "config": {
+    "modo": "auto",
+    "tela_fixa": "tabela",
+    "brilho": 55,
+    "rolagem_px_s": 14,
+    "simulado": false,
+    "standby": false
+  },
   "telas": [
     {"id": "ao_vivo", "dur_ms": 6000, "piscar": false, "cmds": [
       ["rect", 0, 0, 128, 9, "#0B2A18"],
@@ -73,7 +81,8 @@ O cron consulta a agenda nos blocos de 00h, 08h e 16h de Brasília em SEM_JOGO e
 
 Regras:
 - Comandos: `rect x y w h cor` e `text x y texto cor tamanho`. Cor `#RRGGBB`. Tamanho 1 a 3 (múltiplo da fonte 5×7). Texto em ASCII maiúsculo (o servidor remove acentos).
-- Máximo de 120 comandos por tela. Mudou o contrato: atualizar este doc, `schema` e os testes na mesma tarefa.
+- Máximo de 120 comandos por tela. Mudanças de contrato exigem documentação e testes atualizados na mesma tarefa. Mudanças incompatíveis exigem uma nova versão de `schema`.
+- O compositor usa `config` para selecionar as telas e a velocidade da rolagem. O firmware recebe `brilho` e `standby`. Os valores e modos estão em [docs/contract.md](docs/contract.md#configuração-do-painel).
 - `piscar: true` faz o painel alternar brilho cheio e 25% a cada 250 ms (efeito de gol, 3 s; a tela `gol` vem sempre primeiro).
 - Telas possíveis: `gol`, `ao_vivo` (paginada), `hoje`, `resultados`, `tabela`.
 - **Rolagem vertical** (usada na tabela, com os 20 times): a tela traz `rolagem: {area_y, area_h, altura, px_s, pausa_ms}`. Os `cmds` são desenhados com a altura total e recortados na área `area_y..area_y+area_h`, deslocados para cima à velocidade `px_s` depois de `pausa_ms`, e param no fim por `pausa_ms`. Os `fixos` (cabeçalho) são desenhados por cima, sem rolar. O servidor calcula `dur_ms` para cobrir a rolagem inteira; o interpretador (firmware e simulador) só aplica o deslocamento e o recorte.
@@ -98,7 +107,7 @@ Fuso: tudo vem em UTC; o servidor converte para America/Sao_Paulo e sempre consu
 Interface `Provedor`: `jogosDoDia()`, `ao_vivo()` e `tabela()` (cada método opcional), retornando o modelo interno. Cada adaptador trata timeout (5 s), `429` e corpo inesperado devolvendo erro tipado, nunca lançando para o compositor.
 
 Falhas e respostas:
-- **API-Football fora do ar ou cota esgotada em AO_VIVO:** cai para football-data (`IN_PLAY`), marca `fonte.atrasado = true` e o compositor mostra um ponto âmbar no canto.
+- Em AO_VIVO, uma falha ou cota esgotada na API-Football aciona o fallback para a agenda da football-data.org onde houver cobertura. O compositor mostra um ponto âmbar no placar de fallback.
 - **football-data fora do ar:** usa o último KV; se o dado tem > 6 h, omite a tela.
 - **Dado velho no painel:** se a resposta do servidor tem > 90 s, o firmware mostra o último estado com um ponto vermelho no canto.
 - **Trocar de provedor:** novo adaptador + mudança de uma linha de configuração.
