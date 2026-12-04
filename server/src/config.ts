@@ -63,4 +63,3 @@ export function validarConfig(entrada: unknown): ValidationResult {
   if (!validStandby) erros.push('standby deve ser um booleano.');
   return { ok: false, erros };
 }
-
