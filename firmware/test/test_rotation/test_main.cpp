@@ -89,11 +89,24 @@ void timerWrapDoesNotChangeTheRotation() {
   TEST_ASSERT_EQUAL_UINT32(1000, rotation.frame(1000).elapsed);
 }
 
+void emptyListStaysDarkAfterTimeout() {
+  panel::Rotation rotation;
+  rotation.accept(alert, 0, 0);
+  const panel::DrawList empty{};
+  rotation.accept(empty, 100, 100);
+  const auto frame = rotation.frame(100000);
+  TEST_ASSERT_EQUAL_UINT(panel::noScreen, frame.index);
+  TEST_ASSERT_EQUAL_UINT8(0, frame.brightness);
+  TEST_ASSERT_FALSE(frame.stale);
+  TEST_ASSERT_FALSE(frame.goal);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(rotatesByDurationAndKeepsPositionAcrossUpdates);
   RUN_TEST(goalInterruptsBlinksAndDoesNotReplayTheSameAlert);
   RUN_TEST(offlineKeepsTheListAndStandbyBlanksImmediately);
   RUN_TEST(timerWrapDoesNotChangeTheRotation);
+  RUN_TEST(emptyListStaysDarkAfterTimeout);
   return UNITY_END();
 }

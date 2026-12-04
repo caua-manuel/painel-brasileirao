@@ -16,6 +16,7 @@
 #else
 constexpr char WIFI_SSID[] = "";
 constexpr char WIFI_PASSWORD[] = "";
+constexpr char SERVER_URL[] = "";
 #endif
 
 namespace {
@@ -223,7 +224,8 @@ void loop() {
     const uint32_t now = millis();
     auto frame = rotation.frame(now);
     bool changed = false;
-    if (shared.pending && (!frame.goal || shared.lists[1U - shared.active].standby)) {
+    const auto& pending = shared.lists[1U - shared.active];
+    if (shared.pending && (!frame.goal || pending.standby || pending.length == 0)) {
       shared.active = 1U - shared.active;
       shared.pending = false;
       rotation.accept(shared.lists[shared.active], now, shared.receivedAt);

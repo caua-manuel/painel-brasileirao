@@ -10,7 +10,7 @@ O `FONT` de `simulator/index.html` é a fonte de verdade. Após editar a fonte, 
 
 ## Compilação e ligação
 
-Em `firmware/`, `pio run -e esp32dev` compila para quatro módulos 64×32 de varredura 1/16 numa grade 2×2. `pio run -e esp32dev_64x32` define `PANEL_2X2=0` e compila para um módulo. O alvo é o ESP32 clássico (`esp32dev`). `include/config.h` define o endereço do Worker, os pinos e a cadeia. Para gravar na placa, copie `include/secrets.example.h` para `include/secrets.h` e preencha os valores locais. Sem esse arquivo, o firmware compila com a consulta desativada.
+Em `firmware/`, `pio run -e esp32dev` compila para quatro módulos 64×32 de varredura 1/16 numa grade 2×2. `pio run -e esp32dev_64x32` define `PANEL_2X2=0` e compila para um módulo. O alvo é o ESP32 clássico (`esp32dev`). `include/config.h` define os pinos e a cadeia. Para gravar na placa, copie `include/secrets.example.h` para `include/secrets.h` e preencha o endereço do Worker e as credenciais Wi-Fi. Sem esse arquivo, o firmware compila com a consulta desativada.
 
 Os GPIO padrão da biblioteca são R1/G1/B1 = 25/26/27, R2/G2/B2 = 14/12/13, A/B/C/D = 23/19/5/17, LAT/OE/CLK = 4/15/16. E fica desconectado (`-1`). Para a grade 2×2, `HUB75_CHAIN` usa `CHAIN_TOP_RIGHT_DOWN`. `HUB75_DRIVER` começa como `SHIFTREG` e pode ser trocado por `FM6126A` para o chip correspondente. A montagem e a profundidade de cor dependem da validação na placa.
 
@@ -18,4 +18,4 @@ A consulta é HTTPS com validação do nome do servidor e raízes públicas Goog
 
 ## Exibição
 
-A rotação segue `dur_ms` e mantém a posição ao atualizar a lista. A tela de gol tem prioridade e alterna entre 100% e 25% do brilho configurado a cada 250 ms. Em standby, a matriz fica apagada e a tarefa de rede continua. Se a última resposta aceita tiver mais de 90 segundos, a rotação continua com a lista anterior e um pixel vermelho aparece no canto superior direito.
+A rotação segue `dur_ms` e mantém a posição ao atualizar a lista. A tela de gol tem prioridade e alterna entre 100% e 25% do brilho configurado a cada 250 ms. Em standby ou com uma lista de telas vazia, a matriz fica apagada e a tarefa de rede continua. Se a última resposta aceita tiver mais de 90 segundos, a rotação continua com a lista anterior e um pixel vermelho aparece no canto superior direito.

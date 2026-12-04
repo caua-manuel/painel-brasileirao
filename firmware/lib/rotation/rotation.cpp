@@ -48,7 +48,7 @@ void Rotation::accept(const DrawList& list, uint32_t now, uint32_t receivedAt) {
 
   list_ = &list;
   receivedAt_ = receivedAt;
-  standby_ = list.standby;
+  standby_ = list.standby || list.length == 0;
   cycleMs_ = 0;
   normalCount_ = 0;
   size_t alert = noScreen;

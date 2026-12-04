@@ -2,7 +2,6 @@
 
 #include <stdint.h>
 
-constexpr char SERVER_URL[] = "";
 constexpr uint32_t WIFI_RETRY_MIN_MS = 2000;
 constexpr uint32_t WIFI_RETRY_MAX_MS = 60000;
 constexpr uint32_t HTTP_TIMEOUT_MS = 5000;
