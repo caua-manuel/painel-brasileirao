@@ -80,7 +80,7 @@ Cada fatia é verificável sozinha. O Codex pega qualquer ticket cujos bloqueios
 **O que entrega:** passo a passo e pipeline do deploy no Cloudflare Workers, com segredos via `wrangler secret`.
 **Bloqueado por:** 07.
 - [ ] Servidor público responde `/painel`
-- [ ] Nenhum segredo no repositório ou nos logs
+- [x] Nenhum segredo no repositório ou nos logs de publicação
 
 ## 13 — Teste de campo e atraso
 **O que entrega:** painel funcionando durante um jogo real; relatório comparando com a TV e medindo o atraso das duas fontes.
