@@ -40,6 +40,8 @@ Envie os seis campos obrigatórios e, se desejado, `competicao` no corpo JSON, c
 
 Quando `competicao` é omitida, a resposta mantém o formato original e usa o Brasileirão. A data e os horários usam o fuso da competição ativa. Quando há classificação, ela é lida do provedor da competição. A Copa do Brasil usa agenda e resultados.
 
+Uma agenda vazia é válida. Depois do encerramento do Brasileirão, o servidor usa a data final da temporada configurada como referência para os resultados recentes e conserva a classificação dessa temporada no KV.
+
 | Resposta | Significado |
 | --- | --- |
 | `200` | Configuração gravada. O corpo contém `{ "config": { … } }`. |
