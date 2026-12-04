@@ -1,7 +1,8 @@
 import { DEFAULT_CONFIG, type Config } from './config';
+import { competitionFor, defaultCompetition } from './competicoes';
 import type { World } from './mundo';
 import type { SimulatedMatch } from './simulado';
-import { brasiliaDateTime } from './tempo';
+import { localDateTime } from './tempo';
 import type { Color, DrawCommand, DrawList, FontSize, Resolution, Screen } from './types';
 
 const colors = {
@@ -18,13 +19,13 @@ const simulatedStandings = teams.map((team, index) => ({
   team, position: index + 1, playedGames: 37, points: 72 - index * 3 - Math.max(0, index - 12),
 }));
 
-function simulatedWorld(match: SimulatedMatch): World {
+function simulatedWorld(match: SimulatedMatch, useDefaultTable: boolean): World {
   return {
     mode: match.mode, goal: match.goal,
     live: match.mode === 'ao_vivo' ? match : undefined,
     agenda: match.status === 'AGENDADO' ? [match] : [],
     results: match.status === 'ENCERRADO' ? [match] : [],
-    standings: simulatedStandings,
+    standings: useDefaultTable ? simulatedStandings : [],
   };
 }
 
@@ -33,7 +34,8 @@ function pages<T>(rows: T[], size: number): T[][] {
 }
 
 export function compose(input: SimulatedMatch | World, [width, height]: Resolution, now: Date, config: Config = DEFAULT_CONFIG): DrawList {
-  const world = 'agenda' in input ? input : simulatedWorld(input);
+  const competition = competitionFor(config.competicao);
+  const world = 'agenda' in input ? input : simulatedWorld(input, competition.id === defaultCompetition);
   const wide = width === 128;
   const center = (value: string, size: FontSize = 1) => Math.floor((width - textWidth(value, size)) / 2);
   const header = (title: string, color: Color, right?: string): DrawCommand[] => {
@@ -61,7 +63,7 @@ export function compose(input: SimulatedMatch | World, [width, height]: Resoluti
     const gap = wide ? 12 : 6;
     const homeScore = String(match.homeScore);
     return { id: 'ao_vivo', dur_ms: 9000, cmds: [
-      ...header('AO VIVO', colors.green, 'BRASILEIRAO'),
+      ...header('AO VIVO', colors.green, competition.titulo),
       text(margin, teamY, match.home, colors.white, teamSize),
       text(width - margin - textWidth(match.away, teamSize), teamY, match.away, colors.white, teamSize),
       text(width / 2 - gap - textWidth(homeScore, scoreSize), scoreY, homeScore, color, scoreSize),
@@ -101,16 +103,17 @@ export function compose(input: SimulatedMatch | World, [width, height]: Resoluti
     return { id: 'resultados', dur_ms: 5000, cmds };
   }
 
-  function tableScreen(): Screen {
+  function tableScreen(rows: World['standings']): Screen {
     const area_y = wide ? 10 : 0;
-    const area_h = height - area_y;
     const rowHeight = wide ? 10 : 8;
-    const altura = world.standings.length * rowHeight;
+    const altura = rows.length * rowHeight;
+    const area_h = Math.min(height - area_y, altura);
     const px_s = config.rolagem_px_s;
     const pausa_ms = 2000;
-    const cmds = world.standings.flatMap(({ team, position, points, playedGames }, index) => {
+    const relegation = world.standings.length - competition.rebaixados;
+    const cmds = rows.flatMap(({ team, position, points, playedGames }, index) => {
       const y = area_y + index * rowHeight + Math.floor((rowHeight - 7) / 2);
-      const color = position <= 4 ? colors.green : position >= 17 ? colors.red : colors.white;
+      const color = position <= 4 ? colors.green : competition.rebaixados > 0 && position > relegation ? colors.red : colors.white;
       const label = String(position).padStart(2, ' ');
       return wide ? [
         text(2, y, label, color), text(18, y, team, colors.white),
@@ -125,7 +128,7 @@ export function compose(input: SimulatedMatch | World, [width, height]: Resoluti
 
   function fixedScreen(): Screen | undefined {
     switch (config.tela_fixa) {
-      case 'tabela': return world.standings.length ? tableScreen() : undefined;
+      case 'tabela': return undefined;
       case 'hoje': return world.agenda.length ? todayScreen(world.agenda.slice(0, wide ? 5 : 2)) : undefined;
       case 'resultados': return world.results.length ? resultsScreen(world.results.slice(0, wide ? 5 : 4)) : undefined;
     }
@@ -133,9 +136,12 @@ export function compose(input: SimulatedMatch | World, [width, height]: Resoluti
 
   function selectScreens(): Screen[] {
     if (config.standby) return [];
-    const table = world.standings.length ? [tableScreen()] : [];
+    const table = pages(world.standings, 20).map(tableScreen);
     if (config.modo === 'so_tabela') return table;
     if (config.modo === 'tela_fixa') {
+      if (config.tela_fixa === 'tabela' && table.length) {
+        return table.map(screen => ({ ...screen, dur_ms: Math.max(fixedScreenDurationMs, screen.dur_ms) }));
+      }
       const screen = fixedScreen();
       if (screen) return [{ ...screen, dur_ms: Math.max(fixedScreenDurationMs, screen.dur_ms) }];
     }
@@ -149,12 +155,21 @@ export function compose(input: SimulatedMatch | World, [width, height]: Resoluti
     return [...telas, ...agenda, ...results, ...table];
   }
 
-  return {
+  const list: DrawList = {
     schema: 1,
-    gerado_em: brasiliaDateTime(now),
+    gerado_em: localDateTime(now, competition.fuso),
     modo: world.mode,
     proxima_consulta_s: 20,
     config,
     telas: selectScreens(),
   };
+  if (competition.id !== defaultCompetition) {
+    while (new TextEncoder().encode(JSON.stringify(list)).length > 8192) {
+      const ids = list.telas.map(screen => screen.id);
+      const results = ids.lastIndexOf('resultados');
+      const agenda = ids.lastIndexOf('hoje');
+      list.telas.splice(results >= 0 ? results : agenda >= 0 ? agenda : list.telas.length - 1, 1);
+    }
+  }
+  return list;
 }

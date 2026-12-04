@@ -1,3 +1,5 @@
+import { isCompetitionId, type CompetitionId } from './competicoes';
+
 const modes = ['auto', 'so_ao_vivo', 'so_tabela', 'tela_fixa'] as const;
 const fixedScreens = ['hoje', 'resultados', 'tabela'] as const;
 
@@ -8,6 +10,7 @@ export interface Config {
   rolagem_px_s: number;
   simulado: boolean;
   standby: boolean;
+  competicao?: CompetitionId;
 }
 
 export const DEFAULT_CONFIG: Readonly<Config> = Object.freeze({
@@ -35,7 +38,7 @@ export function validarConfig(entrada: unknown): ValidationResult {
   }
 
   const fields: Record<string, unknown> = { ...entrada };
-  const { modo, tela_fixa, brilho, rolagem_px_s, simulado, standby } = fields;
+  const { modo, tela_fixa, brilho, rolagem_px_s, simulado, standby, competicao } = fields;
   const validMode = isOneOf(modes, modo);
   const validScreen = isOneOf(fixedScreens, tela_fixa);
   const validBrightness = isInRange(brilho, 5, 100);
@@ -43,11 +46,13 @@ export function validarConfig(entrada: unknown): ValidationResult {
   const validSimulation = typeof simulado === 'boolean';
   const validStandby = typeof standby === 'boolean';
   const erros = Object.keys(fields)
-    .filter(field => !Object.hasOwn(DEFAULT_CONFIG, field))
+    .filter(field => field !== 'competicao' && !Object.hasOwn(DEFAULT_CONFIG, field))
     .map(field => `Campo desconhecido: ${field}.`);
+  if (Object.hasOwn(fields, 'competicao') && !isCompetitionId(competicao)) erros.push('competicao inválida.');
 
   if (validMode && validScreen && validBrightness && validScrollSpeed && validSimulation && validStandby && !erros.length) {
-    return { ok: true, config: { modo, tela_fixa, brilho, rolagem_px_s, simulado, standby } };
+    return { ok: true, config: { modo, tela_fixa, brilho, rolagem_px_s, simulado, standby,
+      ...(isCompetitionId(competicao) ? { competicao } : {}) } };
   }
 
   if (!validMode) erros.push(`modo deve ser um de: ${modes.join(', ')}.`);
@@ -58,3 +63,4 @@ export function validarConfig(entrada: unknown): ValidationResult {
   if (!validStandby) erros.push('standby deve ser um booleano.');
   return { ok: false, erros };
 }
+

@@ -10,7 +10,7 @@ O corpo JSON cabe em 8 KiB (8.192 bytes). Sem telas com rolagem, o corpo tem men
 | `gerado_em` | Data e hora de geração em ISO 8601, com o deslocamento de `America/Sao_Paulo`. |
 | `modo` | Estado do servidor em minúsculas: `sem_jogo`, `pre_jogo`, `ao_vivo` ou `pos_jogo`. |
 | `proxima_consulta_s` | Intervalo em segundos até a próxima consulta. O Worker simulado retorna `20`. |
-| `config` | Configuração do painel, com os seis campos definidos abaixo. |
+| `config` | Configuração do painel, com os campos definidos abaixo. |
 | `telas` | Lista ordenada de telas. Comece pela primeira e avance após `dur_ms`, voltando ao início depois da última. |
 
 ## Configuração do painel
@@ -23,6 +23,7 @@ O corpo JSON cabe em 8 KiB (8.192 bytes). Sem telas com rolagem, o corpo tem men
 | `rolagem_px_s` | Número de 6 a 30, inclusive. O compositor usa essa velocidade em pixels por segundo na tabela. | `14` |
 | `simulado` | Booleano. `true` força o uso do jogo simulado. O servidor também usa o jogo simulado quando falta a configuração do provedor real ou `MODO_SIMULADO=1`. | `false` |
 | `standby` | Booleano. Com `true`, o compositor devolve `telas: []` em qualquer modo e o firmware apaga o painel. | `false` |
+| `competicao` | Opcional. Aceita `brasileirao`, `libertadores`, `sul-americana`, `copa-do-brasil`, `premier-league`, `la-liga` e `champions`. | `brasileirao` |
 
 O `modo` no objeto principal informa o estado do servidor. `config.modo` informa a configuração solicitada. O `GET /painel` usa a configuração gravada no KV quando disponível e aplica os valores padrão quando não há uma configuração válida. `validarConfig` exige os seis campos e rejeita valores inválidos e chaves extras na entrada de configuração.
 
@@ -35,7 +36,9 @@ Em `auto` e `so_ao_vivo`, `gol` tem prioridade quando ocorre e vem antes das dem
 
 ## Atualização por `POST /config`
 
-Envie os seis campos no corpo JSON, com `Content-Type: application/json` e o cabeçalho `Authorization` usando o esquema `Bearer` e o segredo `PAINEL_ADMIN_TOKEN` do Worker. O CORS permite `GET`, `POST` e `OPTIONS` com os cabeçalhos `Authorization` e `Content-Type`. O `GET /painel` é público e pode ser usado para carregar os valores atuais.
+Envie os seis campos obrigatórios e, se desejado, `competicao` no corpo JSON, com `Content-Type: application/json` e o cabeçalho `Authorization` usando o esquema `Bearer` e o segredo `PAINEL_ADMIN_TOKEN` do Worker. O CORS permite `GET`, `POST` e `OPTIONS` com os cabeçalhos `Authorization` e `Content-Type`. O `GET /painel` é público e pode ser usado para carregar os valores atuais.
+
+Quando `competicao` é omitida, a resposta mantém o formato original e usa o Brasileirão. A data e os horários usam o fuso da competição ativa. Quando há classificação, ela é lida do provedor da competição. A Copa do Brasil usa agenda e resultados.
 
 | Resposta | Significado |
 | --- | --- |

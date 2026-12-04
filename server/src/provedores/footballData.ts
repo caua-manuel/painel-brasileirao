@@ -1,7 +1,10 @@
 import type { Match, Standing } from '../match';
-import { teamAbbreviation } from '../siglas';
+import { competitionFor } from '../competicoes';
+import { competitionAbbreviations, teamAbbreviation } from '../siglas';
 import { footballDataStatus } from '../status';
-import { brasiliaDateTime, shiftDate } from '../tempo';
+import { brasiliaDateTime, localDateTime, shiftDate } from '../tempo';
+
+type Competition = ReturnType<typeof competitionFor>;
 
 function unexpected(): never {
   throw new Error('Resposta da football-data com formato inesperado.');
@@ -17,17 +20,13 @@ function integer(value: unknown): number {
   return value;
 }
 
-function team(value: unknown): string {
-  return teamAbbreviation(integer(record(value).id));
-}
-
 function score(value: unknown): number | null {
   if (value === null) return null;
   const goals = integer(value);
   return goals >= 0 ? goals : unexpected();
 }
 
-function normalizeMatch(value: unknown): Match {
+function normalizeMatch(value: unknown, abbreviate: (id: number) => string, competition?: Competition): Match {
   const match = record(value);
   const { utcDate } = match;
   if (typeof utcDate !== 'string' || !utcDate.endsWith('Z') || !Number.isFinite(Date.parse(utcDate))) return unexpected();
@@ -35,7 +34,7 @@ function normalizeMatch(value: unknown): Match {
   const status = typeof match.status === 'string' && footballDataStatus(match.status, minute);
   if (!status || (minute !== null && minute < 0)) return unexpected();
 
-  const local = brasiliaDateTime(new Date(utcDate));
+  const local = competition ? localDateTime(new Date(utcDate), competition.fuso) : brasiliaDateTime(new Date(utcDate));
   const fullTime = record(record(match.score).fullTime);
   const homeScore = score(fullTime.home);
   const awayScore = score(fullTime.away);
@@ -45,51 +44,60 @@ function normalizeMatch(value: unknown): Match {
 
   return {
     id: integer(match.id), utcDate, date: local.slice(0, 10), kickoff: local.slice(11, 16), status,
-    home: team(match.homeTeam), away: team(match.awayTeam), homeScore, awayScore, minute, lastUpdated,
+    home: abbreviate(integer(record(match.homeTeam).id)), away: abbreviate(integer(record(match.awayTeam).id)),
+    homeScore, awayScore, minute, lastUpdated,
   };
 }
 
-function matchesFrom(body: unknown): Match[] {
+function matchesFrom(body: unknown, competition?: Competition): Match[] {
   const { matches } = record(body);
   if (!Array.isArray(matches)) return unexpected();
-  return matches.map(normalizeMatch);
+  const rows = matches.map(record).filter(match => !competition ||
+    (record(match.homeTeam).id !== null && record(match.awayTeam).id !== null));
+  const abbreviate = competition ? competitionAbbreviations(competition.id, 'fd', rows.flatMap(row => [row.homeTeam, row.awayTeam]))
+    : teamAbbreviation;
+  return rows.map(row => normalizeMatch(row, abbreviate, competition));
 }
 
 function kickoffOrder(a: Match, b: Match): number {
   return Date.parse(a.utcDate) - Date.parse(b.utcDate) || a.id - b.id;
 }
 
-export function jogosDaAgenda(body: unknown, date: string): Match[] {
-  return matchesFrom(body).filter(match => match.date === date).sort(kickoffOrder);
+export function jogosDaAgenda(body: unknown, date: string, competition?: Competition): Match[] {
+  return matchesFrom(body, competition).filter(match => match.date === date).sort(kickoffOrder);
 }
 
-export function resultadosRecentes(body: unknown): Match[] {
-  return matchesFrom(body).filter(match => match.status === 'ENCERRADO').sort((a, b) => kickoffOrder(b, a));
+export function resultadosRecentes(body: unknown, competition?: Competition): Match[] {
+  return matchesFrom(body, competition).filter(match => match.status === 'ENCERRADO').sort((a, b) => kickoffOrder(b, a));
 }
 
-export function tabela(body: unknown): Standing[] {
+export function tabela(body: unknown, competition?: Competition): Standing[] {
   const { standings } = record(body);
   if (!Array.isArray(standings)) return unexpected();
-  const { table } = record(standings.find(value => record(value).type === 'TOTAL'));
-  if (!Array.isArray(table) || table.length !== 20) return unexpected();
-
-  const rows = table.map(value => {
+  const tables = standings.map(record).filter(value => value.type === 'TOTAL')
+    .map(value => value.table).filter(Array.isArray);
+  if (!competition && tables[0]?.length !== 20) return unexpected();
+  const abbreviate = competition ? competitionAbbreviations(competition.id, 'fd', tables.flat().map(row => record(row).team))
+    : teamAbbreviation;
+  return tables.flatMap(table => {
+    const rows = table.map(value => {
     const row = record(value);
-    return { position: integer(row.position), team: team(row.team), playedGames: integer(row.playedGames), points: integer(row.points) };
-  }).sort((a, b) => a.position - b.position);
-
-  if (rows.some((row, index) => row.position !== index + 1) || new Set(rows.map(row => row.team)).size !== rows.length) {
-    return unexpected();
-  }
-  return rows;
+      return { position: integer(row.position), team: abbreviate(integer(record(row.team).id)),
+        playedGames: integer(row.playedGames), points: integer(row.points) };
+    }).sort((a, b) => a.position - b.position);
+    if (rows.some((row, index) => row.position !== index + 1) || new Set(rows.map(row => row.team)).size !== rows.length) {
+      return unexpected();
+    }
+    return rows;
+  });
 }
 
 type QueryError = { ok: false; error: 'rate_limit' | 'http' | 'invalid_body' | 'timeout' | 'network'; status?: number };
 export type QueryResult<T> = { ok: true; data: T } | QueryError;
 export type FootballData = ReturnType<typeof createFootballData>;
 
-export function createFootballData(auth: string, request: typeof fetch = fetch) {
-  const base = 'https://api.football-data.org/v4/competitions/BSA/';
+export function createFootballData(auth: string, request: typeof fetch = fetch, competition = competitionFor()) {
+  const base = `https://api.football-data.org/v4/competitions/${competition.codigo_fd}/`;
   let starts: number[] = [];
   let retryAt = 0;
 
@@ -140,17 +148,19 @@ export function createFootballData(auth: string, request: typeof fetch = fetch) 
   }
 
   return {
-    agenda(now: Date, today = brasiliaDateTime(now).slice(0, 10)) {
-      return query('matches', { dateFrom: today, dateTo: shiftDate(today, 2) }, body => jogosDaAgenda(body, today));
+    agenda(now: Date, today = localDateTime(now, competition.fuso).slice(0, 10)) {
+      const dateFrom = competition.fuso.startsWith('Europe/') ? shiftDate(today, -1) : today;
+      return query('matches', { dateFrom, dateTo: shiftDate(today, 2) }, body => jogosDaAgenda(body, today, competition));
     },
     results(now: Date) {
-      const today = brasiliaDateTime(now).slice(0, 10);
+      const today = localDateTime(now, competition.fuso).slice(0, 10);
       const firstDay = shiftDate(today, -7);
-      return query('matches', { dateFrom: firstDay, dateTo: shiftDate(today, 2), status: 'FINISHED' }, body =>
-        resultadosRecentes(body).filter(match => match.date >= firstDay && match.date <= today).slice(0, 10));
+      const dateFrom = competition.fuso.startsWith('Europe/') ? shiftDate(firstDay, -1) : firstDay;
+      return query('matches', { dateFrom, dateTo: shiftDate(today, 2), status: 'FINISHED' }, body =>
+        resultadosRecentes(body, competition).filter(match => match.date >= firstDay && match.date <= today).slice(0, 10));
     },
     standings() {
-      return query('standings', {}, tabela);
+      return query('standings', {}, body => tabela(body, competition));
     },
   };
 }
