@@ -14,7 +14,7 @@ test('agenda vazia recupera a tabela final e os dez resultados mesmo após virar
   const kv = fakeKV();
   await kv.put('football:schedule', JSON.stringify({
     day: '2027-01-10', agendaSlot: 1, dailyRefresh: '2027-01-10',
-    agendaFailed: true, resultsFailed: true, standingsFailed: true,
+    agendaAt: now.getTime() - 60_000, resultsAt: now.getTime() - 60_000, standingsAt: now.getTime() - 60_000,
   }));
   const provider = vi.fn(async (url, options) => {
     expect(new Headers(options.headers).get('X-Auth-Token')).toBe('fixture-key');

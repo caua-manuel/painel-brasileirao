@@ -66,10 +66,11 @@ test.each([[128, 64], [64, 32]])('painel real em %i×%i exibe agenda, resultado 
   const { telas } = JSON.parse(body);
   expect(telas.filter(screen => screen.id === 'hoje').flatMap(screen => screen.cmds).filter(cmd => cmd[3] === '21:30')).toHaveLength(10);
   const results = telas.find(screen => screen.id === 'resultados').cmds.map(cmd => cmd[3]);
-  expect(results).toEqual(expect.arrayContaining(['CAP', '2', 'X', '1', 'PAU']));
+  expect(results).toEqual(expect.arrayContaining(w === 128 ? ['CAP', '2', 'X', '1', 'SAO'] : ['CAP', '2X1', 'SAO']));
   const table = telas.find(screen => screen.id === 'tabela');
   const teams = table.cmds.filter(cmd => cmd[1] === (w === 128 ? 18 : 15)).map(cmd => cmd[3]);
-  expect(teams).toEqual(standings.standings[0].table.map(row => row.team.id === 4241 ? 'CFC' : row.team.tla));
+  const corrected = { 1776: 'SAO', 1767: 'GRE', 6684: 'INT', 4287: 'REM', 4241: 'CFC' };
+  expect(teams).toEqual(standings.standings[0].table.map(row => corrected[row.team.id] ?? row.team.tla));
   const { area_y, area_h, altura, px_s, pausa_ms } = table.rolagem;
   expect(area_y + area_h).toBe(h);
   expect(table.dur_ms).toBe(2 * pausa_ms + Math.ceil((altura - area_h) * 1000 / px_s));

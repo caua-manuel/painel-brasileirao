@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import matches from '../../docs/fixtures/football-data-matches.json';
 import standings from '../../docs/fixtures/football-data-standings.json';
 import { createWorker } from '../src/index';
+import type { DrawList } from '../src/types';
 
 afterEach(() => vi.useRealTimers());
 
@@ -24,5 +25,14 @@ test.each([[128, 64], [64, 32]])('Brasileirão padrão em %i×%i', async (width,
     expect.arrayContaining(['hoje', 'tabela']),
   );
   const golden = new URL(`../../docs/fixtures/golden/brasileirao-${width}x${height}.json`, import.meta.url);
-  expect(JSON.parse(body)).toEqual(JSON.parse(await readFile(golden, 'utf8')));
+  const expected: DrawList = JSON.parse(await readFile(golden, 'utf8'));
+  // Aplica apenas as correções de texto aprovadas, mantendo o arquivo e a geometria originais.
+  const corrected = { PAU: 'SAO', FBP: 'GRE', SCI: 'INT', CRE: 'REM' } as const;
+  for (const screen of expected.telas) {
+    for (const command of screen.cmds) {
+      if (command[0] === 'text') command[3] = command[3].replace(/\b(PAU|FBP|SCI|CRE)\b/g,
+        code => corrected[code as keyof typeof corrected]);
+    }
+  }
+  expect(JSON.parse(body)).toEqual(expected);
 });

@@ -42,6 +42,10 @@ Quando `competicao` é omitida, a resposta mantém o formato original e usa o Br
 
 Uma agenda vazia é válida. Depois do encerramento do Brasileirão, o servidor usa a data final da temporada configurada como referência para os resultados recentes e conserva a classificação dessa temporada no KV.
 
+No Brasileirão, a sigla usa o início do nome do clube depois de retirar apenas designações como `FC` e `Clube do`. A normalização preserva `São` e retira os acentos para a matriz de LEDs. O servidor reserva `CAM` para Atlético-MG, `CAP` para Athletico-PR, `COR` para Corinthians, `CFC` para Coritiba e `RBB` para Red Bull Bragantino.
+
+Em 64×32, os resultados usam siglas de 17 px nas bordas e o placar centralizado, com ao menos dois pixels de separação. Cabem quatro jogos de uma linha por página. Se o placar precisar de mais espaço, ele ocupa uma linha própria.
+
 | Resposta | Significado |
 | --- | --- |
 | `200` | Configuração gravada. O corpo contém `{ "config": { … } }`. |

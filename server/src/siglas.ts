@@ -1,16 +1,15 @@
-const abbreviations = new Map<number, string>([
-  [1765, 'FLU'], [1766, 'CAM'], [1767, 'FBP'], [1768, 'CAP'], [1769, 'PAL'],
-  [1770, 'BOT'], [1771, 'CRU'], [1772, 'CHA'], [1776, 'PAU'], [1777, 'BAH'],
-  [1779, 'COR'], [1780, 'VAS'], [1782, 'VIT'], [1783, 'FLA'], [4286, 'RBB'],
-  [4287, 'CRE'], [4364, 'MIR'], [6684, 'SCI'], [6685, 'SAN'],
-  // Ambos recebem COR do provedor. Corinthians mantém COR e Coritiba usa sua sigla oficial.
-  [4241, 'CFC'],
-]);
+const brasileiraoExceptions: [RegExp, string][] = [
+  [/^(ATHLETICO|ATLETICO PARANAENSE|PARANAENSE)\b/, 'CAP'], // CA Paranaense no provedor
+  [/^(ATLETICO (MINEIRO|MG)|MINEIRO)\b/, 'CAM'], // CA Mineiro no provedor
+  [/^CORINTHIANS\b/, 'COR'], // Reserva COR para o Corinthians na colisão do provedor
+  [/^CORITIBA\b/, 'CFC'], // Coritiba Foot Ball Club
+  [/^((RB|RED BULL) )?BRAGANTINO\b/, 'RBB'], // Marca e nome do clube
+];
 
-export function teamAbbreviation(id: number): string {
-  const abbreviation = abbreviations.get(id);
-  if (!abbreviation) throw new Error(`Time sem sigla (ID ${id}).`);
-  return abbreviation;
+function normalizeName(name?: string, brazil = true): string {
+  const words = (typeof name === 'string' ? name : '').normalize('NFD').replace(/\p{M}/gu, '')
+    .toUpperCase().replace(/[^A-Z]+/g, ' ').trim();
+  return brazil ? words.replace(/^(?:(?:AFC|CA|CR|EC|FC|SC|SE) |CLUBE (?:DE |DO |DA )?)+/, '') : words;
 }
 
 export function competitionAbbreviations(competition: string, provider: 'fd' | 'af', values: unknown[]) {
@@ -21,26 +20,36 @@ export function competitionAbbreviations(competition: string, provider: 'fd' | '
       teams.set(team.id, team);
     }
   }
-  const used = new Set<string>();
   const codes = new Map<number, string>();
-  const exceptions = competition === 'brasileirao' && provider === 'fd' ? abbreviations : undefined;
-  for (const [id, code] of exceptions ?? []) {
-    codes.set(id, code);
-    used.add(code);
+  const used = new Set<string>();
+  const ordered = [...teams.values()].sort((a, b) => a.id - b.id);
+  const brazil = competition === 'brasileirao';
+
+  if (brazil) {
+    for (const team of ordered) {
+      const name = normalizeName(team.name);
+      const exception = brasileiraoExceptions.find(([pattern]) => pattern.test(name))?.[1];
+      if (exception && !used.has(exception)) {
+        codes.set(team.id, exception);
+        used.add(exception);
+      }
+    }
   }
-  for (const [id, team] of [...teams].sort(([a], [b]) => a - b)) {
-    if (codes.has(id)) continue;
-    const letters = (typeof team.name === 'string' ? team.name : '').normalize('NFD').toUpperCase().replace(/[^A-Z]/g, '');
-    const supplied = typeof team.tla === 'string' && /^[A-Z]{3}$/.test(team.tla) ? team.tla : undefined;
-    const base = supplied ?? letters.slice(0, 3).padEnd(3, 'X');
+  for (const team of ordered) {
+    if (codes.has(team.id)) continue;
+    const letters = normalizeName(team.name, brazil).replaceAll(' ', '');
+    const supplied = provider === 'fd' && typeof team.tla === 'string' && /^[A-Z]{3}$/.test(team.tla) ? team.tla : undefined;
+    // No Brasileirão, o início do nome conhecido tem prioridade. "São" faz parte do nome.
+    const preferred = brazil && letters ? letters : supplied ?? letters;
+    const base = preferred.slice(0, 3).padEnd(3, 'X');
     let code = base;
     for (let offset = 0; used.has(code); offset++) {
-      const index = (id + offset) % (26 * 26);
+      const index = (team.id + offset) % (26 * 26);
       code = base[0] + String.fromCharCode(65 + Math.floor(index / 26), 65 + index % 26);
       if (offset >= 26 * 26) throw new Error('Não há sigla disponível.');
     }
     used.add(code);
-    codes.set(id, code);
+    codes.set(team.id, code);
   }
   return (id: number) => {
     const code = codes.get(id);

@@ -1,8 +1,8 @@
 import type { Match, Standing } from '../match';
 import { competitionFor } from '../competicoes';
-import { competitionAbbreviations, teamAbbreviation } from '../siglas';
+import { competitionAbbreviations } from '../siglas';
 import { footballDataStatus } from '../status';
-import { brasiliaDateTime, localDateTime, shiftDate } from '../tempo';
+import { localDateTime, shiftDate } from '../tempo';
 import { logProviderFailure, providerErrorMessage } from './diagnostico';
 
 type Competition = ReturnType<typeof competitionFor>;
@@ -27,7 +27,7 @@ function score(value: unknown): number | null {
   return goals >= 0 ? goals : unexpected();
 }
 
-function normalizeMatch(value: unknown, abbreviate: (id: number) => string, competition?: Competition): Match {
+function normalizeMatch(value: unknown, abbreviate: (id: number) => string, competition: Competition): Match {
   const match = record(value);
   const { utcDate } = match;
   if (typeof utcDate !== 'string' || !utcDate.endsWith('Z') || !Number.isFinite(Date.parse(utcDate))) return unexpected();
@@ -36,7 +36,7 @@ function normalizeMatch(value: unknown, abbreviate: (id: number) => string, comp
     : typeof match.status === 'string' && footballDataStatus(match.status, minute);
   if (!status || (minute !== null && minute < 0)) return unexpected();
 
-  const local = competition ? localDateTime(new Date(utcDate), competition.fuso) : brasiliaDateTime(new Date(utcDate));
+  const local = localDateTime(new Date(utcDate), competition.fuso);
   const fullTime = record(record(match.score).fullTime);
   const homeScore = score(fullTime.home);
   const awayScore = score(fullTime.away);
@@ -51,13 +51,12 @@ function normalizeMatch(value: unknown, abbreviate: (id: number) => string, comp
   };
 }
 
-function matchesFrom(body: unknown, competition?: Competition): Match[] {
+function matchesFrom(body: unknown, competition: Competition): Match[] {
   const { matches } = record(body);
   if (!Array.isArray(matches)) return unexpected();
-  const rows = matches.map(record).filter(match => !competition ||
+  const rows = matches.map(record).filter(match =>
     (record(match.homeTeam).id !== null && record(match.awayTeam).id !== null));
-  const abbreviate = competition ? competitionAbbreviations(competition.id, 'fd', rows.flatMap(row => [row.homeTeam, row.awayTeam]))
-    : teamAbbreviation;
+  const abbreviate = competitionAbbreviations(competition.id, 'fd', rows.flatMap(row => [row.homeTeam, row.awayTeam]));
   return rows.map(row => normalizeMatch(row, abbreviate, competition));
 }
 
@@ -65,23 +64,21 @@ function kickoffOrder(a: Match, b: Match): number {
   return Date.parse(a.utcDate) - Date.parse(b.utcDate) || a.id - b.id;
 }
 
-export function jogosDaAgenda(body: unknown, date: string, competition?: Competition): Match[] {
+export function jogosDaAgenda(body: unknown, date: string, competition = competitionFor()): Match[] {
   return matchesFrom(body, competition).filter(match => match.date === date).sort(kickoffOrder);
 }
 
-export function resultadosRecentes(body: unknown, competition?: Competition): Match[] {
+export function resultadosRecentes(body: unknown, competition = competitionFor()): Match[] {
   return matchesFrom(body, competition).filter(match => match.status === 'ENCERRADO').sort((a, b) => kickoffOrder(b, a));
 }
 
-export function tabela(body: unknown, competition?: Competition): Standing[] {
+export function tabela(body: unknown, competition = competitionFor()): Standing[] {
   const { standings } = record(body);
   if (!Array.isArray(standings)) return unexpected();
   if (!standings.length) return [];
   const tables = standings.map(record).filter(value => value.type === 'TOTAL')
     .map(value => value.table).filter(Array.isArray);
-  if (!competition && tables[0]?.length !== 20) return unexpected();
-  const abbreviate = competition ? competitionAbbreviations(competition.id, 'fd', tables.flat().map(row => record(row).team))
-    : teamAbbreviation;
+  const abbreviate = competitionAbbreviations(competition.id, 'fd', tables.flat().map(row => record(row).team));
   return tables.flatMap(table => {
     const rows = table.map(value => {
     const row = record(value);

@@ -33,6 +33,7 @@ interface Schedule {
   agendaRetryAt?: number;
   dataRetryAt?: number;
   seasonEnd?: string;
+  teamCodesVersion?: number;
   live?: { matches: Match[]; delayed: boolean };
   goal?: { team: string; at: number };
 }
@@ -88,6 +89,10 @@ export async function refreshPanel(kv: PanelKV, football: FootballData, instant:
   const slot = Math.floor(Number(local.slice(11, 13)) / 8);
   const [storedSchedule, storedAgenda] = await Promise.all([kv.get(scheduleKey), kv.get(agendaKey)]);
   const previous = parseStored<Schedule>(storedSchedule);
+  const teamCodesVersion = (id ?? defaultCompetition) === defaultCompetition ? 1 : undefined;
+  const refreshTeamCodes = teamCodesVersion !== undefined && previous !== undefined
+    && previous.teamCodesVersion !== teamCodesVersion
+    && (previous.agendaAt !== undefined || previous.resultsAt !== undefined || previous.standingsAt !== undefined);
   let schedule: Schedule = previous ?? { day };
   const refreshed: Record<string, number> = {};
   let matches = (parseStored<Match[]>(storedAgenda) ?? []).filter(match => match.date === schedule.day);
@@ -105,6 +110,7 @@ export async function refreshPanel(kv: PanelKV, football: FootballData, instant:
     };
     matches = [];
   }
+  if (teamCodesVersion !== undefined) schedule.teamCodesVersion = teamCodesVersion;
 
   const state = estadoAgora({ matches, completion: schedule.completion }, instant);
   const preGame = state === 'PRE_JOGO' ? matches.find(match => match.status === 'AGENDADO'
@@ -130,7 +136,7 @@ export async function refreshPanel(kv: PanelKV, football: FootballData, instant:
     }
   }
 
-  const shouldRefreshAgenda = !previous || rollover || dailyAgenda || preGameAgenda || fallback || pastDeadlines.length > 0;
+  const shouldRefreshAgenda = !previous || refreshTeamCodes || rollover || dailyAgenda || preGameAgenda || fallback || pastDeadlines.length > 0;
   if (shouldRefreshAgenda) {
     if (schedule.day === day) schedule.agendaSlot = slot;
     if (preGameAgenda) schedule.preGame = preGame;
@@ -173,7 +179,7 @@ export async function refreshPanel(kv: PanelKV, football: FootballData, instant:
   const dataRetry = (schedule.resultsFailed || schedule.standingsFailed) && now >= (schedule.dataRetryAt ?? 0);
   const dailyRefresh = current === 'SEM_JOGO' && (schedule.dailyRefresh !== day || dataRetry);
 
-  if (postRefresh || finalRefresh || dailyRefresh) {
+  if (refreshTeamCodes || postRefresh || finalRefresh || dailyRefresh) {
     if (postRefresh) schedule.postSlot = postSlot;
     if (finalRefresh) schedule.finalChecked = true;
     schedule.dailyRefresh = day;

@@ -28,7 +28,7 @@ test('agenda real inclui jogos de 21h30 no dia de Brasília, mesmo após a meia-
   expect(normalized).toHaveLength(10);
   expect(normalized.find(match => match.id === 555110)).toMatchObject({
     date: '2026-12-02', kickoff: '21:30', utcDate: '2026-12-03T00:30:00Z', status: 'AGENDADO',
-    home: 'CAP', away: 'PAU', homeScore: null, awayScore: null,
+    home: 'CAP', away: 'SAO', homeScore: null, awayScore: null,
   });
   expect(jogosDaAgenda(agenda, '2026-12-03')).toEqual([]);
 });
@@ -52,17 +52,18 @@ test('a tabela real tem 20 posições e 20 siglas únicas, com COR e CFC', () =>
   expect(new Set(table.map(row => row.team)).size).toBe(20);
   const realRows = classificacao.standings[0].table;
   for (const row of realRows) {
-    const expected = row.team.id === 4241 ? 'CFC' : row.team.tla;
+    const corrected = { 1776: 'SAO', 1767: 'GRE', 6684: 'INT', 4287: 'REM', 4241: 'CFC' };
+    const expected = corrected[row.team.id] ?? row.team.tla;
     expect(table[row.position - 1]).toEqual({
       position: row.position, team: expected, playedGames: row.playedGames, points: row.points,
     });
   }
 });
 
-test('um time fora do mapa falha mesmo quando o provedor devolve uma sigla', () => {
+test('um time sem ID numérico falha mesmo quando o provedor devolve uma sigla', () => {
   const [match] = agenda.matches;
   const [row, ...otherRows] = classificacao.standings[0].table;
-  const team = { ...row.team, id: Number.MAX_SAFE_INTEGER };
-  expect(() => jogosDaAgenda({ matches: [{ ...match, homeTeam: team }] }, '2026-12-02')).toThrow('sem sigla');
-  expect(() => tabela({ standings: [{ type: 'TOTAL', table: [{ ...row, team }, ...otherRows] }] })).toThrow('sem sigla');
+  const team = { ...row.team, id: undefined };
+  expect(() => jogosDaAgenda({ matches: [{ ...match, homeTeam: team }] }, '2026-12-02')).toThrow('formato inesperado');
+  expect(() => tabela({ standings: [{ type: 'TOTAL', table: [{ ...row, team }, ...otherRows] }] })).toThrow('formato inesperado');
 });
