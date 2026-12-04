@@ -146,7 +146,15 @@ export function createWorker(requestProvider: typeof fetch = fetch) {
     if (!kv || env.MODO_SIMULADO === '1') return;
     const config = await readConfig(kv);
     const source = footballSource(env, config.competicao);
-    if (!config.simulado && source) await refreshPanel(kv, source.football, new Date(event.scheduledTime), config.competicao);
+    if (config.simulado || !source) return;
+    const now = new Date(event.scheduledTime);
+    const quota = createQuota(kv, env, () => now);
+    const key = env.API_FOOTBALL_KEY;
+    const live = key ? {
+      provider: createApiFootball(key, competitionFor(config.competicao), requestProvider, () => quota.registrar('api-football')),
+      remaining: () => quota.remaining('api-football'),
+    } : undefined;
+    await refreshPanel(kv, source.football, now, config.competicao, live);
   }
 
   return { fetch: fetchPanel, scheduled };

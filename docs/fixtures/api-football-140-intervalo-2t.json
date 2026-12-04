@@ -1,0 +1,34 @@
+{
+  "capturedAt": "2026-12-04T20:54:55.411Z",
+  "results": 1,
+  "response": [
+    {
+      "fixture": {
+        "id": 1570473,
+        "date": "2026-12-04T20:00:00+00:00",
+        "status": {
+          "short": "HT",
+          "elapsed": 45
+        }
+      },
+      "league": {
+        "id": 140,
+        "season": 2026
+      },
+      "teams": {
+        "home": {
+          "id": 542,
+          "name": "Alaves"
+        },
+        "away": {
+          "id": 540,
+          "name": "Espanyol"
+        }
+      },
+      "goals": {
+        "home": 1,
+        "away": 1
+      }
+    }
+  ]
+}

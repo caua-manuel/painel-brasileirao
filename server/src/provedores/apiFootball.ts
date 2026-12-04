@@ -4,6 +4,7 @@ import { competitionAbbreviations } from '../siglas';
 import { apiFootballStatus } from '../status';
 import { localDateTime, shiftDate } from '../tempo';
 import type { FootballData, QueryResult } from './footballData';
+import type { LiveProvider } from './live';
 
 type Competition = ReturnType<typeof competitionFor>;
 type Team = { id: number; name: string };
@@ -35,7 +36,7 @@ export function normalizeFixtures(body: unknown[], competition: Competition): Ma
 }
 
 export function createApiFootball(key: string, competition: Competition, request: typeof fetch,
-  reserve: () => Promise<boolean> = async () => true): FootballData {
+  reserve: () => Promise<boolean> = async () => true): FootballData & LiveProvider {
   const league = String(competition.liga_id_af);
   function params(day: string) {
     // O ano da temporada é o ano em que ela começa.
@@ -52,6 +53,7 @@ export function createApiFootball(key: string, competition: Competition, request
       if (response.status === 429) return { ok: false, error: 'rate_limit' };
       if (!response.ok) return { ok: false, error: 'http', status: response.status };
       try {
+        if (response.status === 204) return { ok: true, data: decode([]) };
         const body = await response.json();
         if (!body || !Array.isArray(body.response) || !body.errors || Object.keys(body.errors).length) {
           return { ok: false, error: 'invalid_body' };
@@ -66,6 +68,10 @@ export function createApiFootball(key: string, competition: Competition, request
   }
 
   return {
+    async live() {
+      const result = await query('fixtures', { live: 'all' }, rows => normalizeFixtures(rows, competition));
+      return result.ok ? result.data : null;
+    },
     agenda(now, day = localDateTime(now, competition.fuso).slice(0, 10)) {
       return query('fixtures', { ...params(day), date: day, timezone: competition.fuso },
         rows => normalizeFixtures(rows, competition).filter(match => match.date === day));

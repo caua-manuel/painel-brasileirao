@@ -31,7 +31,8 @@ function normalizeMatch(value: unknown, abbreviate: (id: number) => string, comp
   const { utcDate } = match;
   if (typeof utcDate !== 'string' || !utcDate.endsWith('Z') || !Number.isFinite(Date.parse(utcDate))) return unexpected();
   const minute = match.minute == null ? null : integer(match.minute);
-  const status = typeof match.status === 'string' && footballDataStatus(match.status, minute);
+  const status = match.status === 'IN_PLAY' && minute === null ? '1T'
+    : typeof match.status === 'string' && footballDataStatus(match.status, minute);
   if (!status || (minute !== null && minute < 0)) return unexpected();
 
   const local = competition ? localDateTime(new Date(utcDate), competition.fuso) : brasiliaDateTime(new Date(utcDate));
