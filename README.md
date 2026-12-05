@@ -16,7 +16,7 @@ Painel HUB75 com ESP32 para mostrar agenda do dia, resultados e tabela do Brasil
 
    No PowerShell, use `npm.cmd` se a política de execução bloquear `npm.ps1`.
 
-   Para consultar agenda, resultados e classificação reais, configure `FOOTBALL_DATA_TOKEN` no arquivo local ignorado `server/.dev.vars`. Sem o token, o Worker usa o jogo simulado. Defina `MODO_SIMULADO=1` no mesmo arquivo para forçar a simulação.
+   Para consultar agenda, resultados e classificação reais, configure `FOOTBALL_DATA_TOKEN` no arquivo local ignorado `server/.dev.vars`. Para desenvolvimento sem as APIs, defina `MODO_SIMULADO=1` no mesmo arquivo.
 
    Em produção, o cron de 1 minuto atualiza o KV. O `/painel` lê do cache e o `/saude` mostra o estado e a idade dos dados. Localmente, o Wrangler não dispara o cron sozinho. Use o modo simulado para testar sem as APIs. `COTA_API_FOOTBALL` limita as consultas ao vivo e vira à meia-noite UTC.
 
