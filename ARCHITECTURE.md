@@ -40,8 +40,8 @@ Módulos do servidor (profundos, com interface pequena):
 
 | Estado | Entra quando | Sai quando | Consultas |
 |---|---|---|---|
-| SEM_JOGO | Não há jogo hoje (ou todos acabaram há > 15 min) | Chega 10 min antes do primeiro jogo | football-data: agenda 3×/dia (adiamentos), resultados e tabela 1×/dia. API-Football: 0 |
-| PRÉ_JOGO | 10 min antes do próximo jogo | Chega o horário previsto ou aparece status 1T, INT ou 2T | football-data: agenda 1× por entrada. API-Football: 0 |
+| SEM_JOGO | Não há jogo hoje (ou todos acabaram há > 15 min) | Faltam menos de duas horas para o próximo jogo | football-data consulta a agenda 3×/dia. Durante a temporada, resultados e tabela são consultados 1×/dia. Na entressafra, a tabela é consultada de hora em hora e os resultados a cada 6 h. API-Football: 0 |
+| PRÉ_JOGO | A menos de duas horas do próximo jogo | Chega o horário previsto ou aparece status 1T, INT ou 2T | football-data: agenda 1× por entrada. API-Football: 0 |
 | AO_VIVO | Chega o horário previsto mesmo com status AGENDADO ou aparece 1T, INT ou 2T | Todos os jogos do dia ENCERRADO ou ADIADO. Se um jogo passar de 3h30 após o início previsto, reconsulta a agenda e sai de AO_VIVO caso já não haja outro jogo elegível | API-Football `live=all` a cada N min, onde N = máx(2, minutos de jogo restantes estimados ÷ cota restante), com arredondamento para cima. A agenda do provedor principal entra quando faltam partidas ao vivo, ocorre uma falha ou a cota acaba. |
 | PÓS_JOGO | Primeira observação de que todos os jogos do dia estão ENCERRADO ou ADIADO. O cron guarda o instante no KV e usa a hora de atualização do último término conhecido quando o provedor informa o horário de todos e ele é anterior à observação | 15 min após esse marco | football-data: resultados e tabela a cada 5 min (máx. 3× durante o estado), com uma última consulta na saída para SEM_JOGO |
 
@@ -108,7 +108,7 @@ Interface `Provedor`: `jogosDoDia()`, `ao_vivo()` e `tabela()` (cada método opc
 
 Falhas e respostas:
 - Em AO_VIVO, uma falha ou cota esgotada na API-Football aciona o fallback para a agenda da football-data.org onde houver cobertura. O compositor mostra um ponto âmbar no placar de fallback.
-- **football-data fora do ar:** usa o último KV; se o dado tem > 6 h, omite a tela.
+- Quando a football-data fica fora do ar, o painel conserva os últimos dados válidos do KV e sinaliza o atraso com um pixel âmbar.
 - **Dado velho no painel:** se a resposta do servidor tem > 90 s, o firmware mostra o último estado com um ponto vermelho no canto.
 - **Trocar de provedor:** novo adaptador + mudança de uma linha de configuração.
 

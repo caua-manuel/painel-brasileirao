@@ -46,6 +46,20 @@ No Brasileirão, a sigla usa o início do nome do clube depois de retirar apenas
 
 Em 64×32, os resultados usam siglas de 17 px nas bordas e o placar centralizado, com ao menos dois pixels de separação. Cabem quatro jogos de uma linha por página. Se o placar precisar de mais espaço, ele ocupa uma linha própria.
 
+Na entressafra do Brasileirão, o cron consulta a tabela de hora em hora e os resultados a cada seis horas, pelo fuso da competição. A rotação dá 7 segundos a cada página de resultados e limita a rolagem da tabela a 10 px/s. Em falha do provedor, conserva os dados do KV e mostra um pixel âmbar no canto inferior direito. Em standby, o painel continua apagado.
+
+### GET /saude
+
+Rota pública e sem cache. Usa apenas dados já disponíveis no KV.
+
+| Campo | Valor |
+| --- | --- |
+| `versao` | Versão numérica do contrato. |
+| `competicao` | ID da competição ativa. |
+| `estado` | `SEM_JOGO`, `PRE_JOGO`, `AO_VIVO` ou `POS_JOGO`. |
+| `idade_ultimo_dado_s` | Segundos desde a última atualização registrada no KV, ou `null` antes da primeira. |
+| `cota_api_football_hoje` | Consultas reservadas no dia UTC para a API-Football. |
+
 | Resposta | Significado |
 | --- | --- |
 | `200` | Configuração gravada. O corpo contém `{ "config": { … } }`. |

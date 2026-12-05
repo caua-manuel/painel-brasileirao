@@ -14,8 +14,8 @@ Cada fatia é verificável sozinha. O Codex pega qualquer ticket cujos bloqueios
 ## 02 — Fixtures reais
 **O que entrega:** respostas reais gravadas (football-data matches e standings; API-Football `live=all` filtrado pela liga 71), anonimizadas, em `docs/fixtures/`, mais o script que as grava.
 **Bloqueado por:** nenhum (usa as chaves regeneradas, fora do repositório).
-- [ ] Nenhuma fixture contém chave ou cabeçalho de autenticação
-- [ ] Uma fixture de jogo encerrado e uma de jogo ao vivo
+- [x] A varredura de fixtures passa sem chaves ou cabeçalhos de autenticação
+- [x] Fixtures da rodada 38 encerrada e de uma partida ao vivo da La Liga
 
 ## 03 — Servidor mínimo com jogo simulado alimentando o simulador
 [Issue #2 concluída](https://github.com/caua-manuel/painel-brasileirao/issues/2)
@@ -29,7 +29,7 @@ Cada fatia é verificável sozinha. O Codex pega qualquer ticket cujos bloqueios
 ## 04 — Siglas, status e fuso
 **O que entrega:** modelo interno de jogo; tabela de siglas dos 20 times; mapeamento de status; conversão UTC → America/Sao_Paulo.
 **Bloqueado por:** 02.
-- [x] Teste falha se aparecer time sem sigla
+- [x] Testes verificam as 20 siglas, as exceções e a ausência de colisões
 - [x] Jogo das 21h (00:00Z do dia seguinte) cai no dia certo
 
 ## 05 — Agenda, resultados e tabela reais nas telas
@@ -44,7 +44,8 @@ Cada fatia é verificável sozinha. O Codex pega qualquer ticket cujos bloqueios
 **Bloqueado por:** 05.
 - [x] Teste que recusa a chamada 91
 - [x] Teste de que o agendador aciona o provedor de ao vivo apenas em AO_VIVO, usando a implementação nula até o ticket 07
-- [x] Escritas dos dados no KV só quando o conteúdo muda
+- [x] Escritas dos dados no KV só quando o conteúdo muda, com teste de 1.440 ciclos
+- [x] Testes de entressafra, pré-jogo, intervalo, pós-jogo, adiamento e virada de dia
 
 ## 07 — Ao vivo real e efeito de gol
 **O que entrega:** adaptador API-Football `live=all` filtrado pela competição ativa, tela ao vivo, efeito de gol e fallback para football-data.
@@ -79,7 +80,7 @@ Cada fatia é verificável sozinha. O Codex pega qualquer ticket cujos bloqueios
 ## 12 — Deploy em produção
 **O que entrega:** passo a passo e pipeline do deploy no Cloudflare Workers, com segredos via `wrangler secret`.
 **Bloqueado por:** 07.
-- [ ] Servidor público responde `/painel`
+- [x] Servidor público responde `/painel` nas duas resoluções
 - [x] Nenhum segredo no repositório ou nos logs de publicação
 
 ## 13 — Teste de campo e atraso

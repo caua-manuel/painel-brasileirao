@@ -17,3 +17,37 @@
 - 02 e 07 · PR #4 mesclado após a CI. A captura usou 18 consultas e salvou duas fases de Alavés × Espanyol pela La Liga em 04/12/2026. O feed observado mostrou primeiro tempo e intervalo. Os testes simulam uma mudança de placar a partir da fixture real e verificam o gol, a tela nas duas resoluções e o ponto âmbar em caso de falha ou cota esgotada.
 - 12 · Worker publicado em [painel-brasileirao.painel-brasileirao.workers.dev](https://painel-brasileirao.painel-brasileirao.workers.dev) com os três segredos confirmados pelo nome. O `check-deploy.mjs` confirmou HTTP 200 nas duas resoluções, 400 em resolução inválida e 401 em `POST /config` sem credencial. O `wrangler tail` registrou dois disparos bem-sucedidos do cron de um minuto, às 18h18min07s e 18h19min07s de 04/12/2026, no horário de Brasília. Na primeira atualização, o KV registrou falha nas consultas de agenda, resultados e tabela. A checagem de tipos, os 146 testes de servidor e a varredura de segredos passaram.
 - 12 · Correção do cron verificada em produção em 04/12/2026. O runtime da Cloudflare lançava `TypeError: Invalid redirect value` antes de enviar as três requisições. Os adaptadores usam `redirect: 'manual'` e rejeitam respostas 3xx. O cron executou às 18h45min07s no horário de Brasília com 6 ms de CPU e confirmou `SEM_JOGO`, zero jogos na agenda, 20 equipes na tabela e 10 resultados. As respostas públicas de 128×64 e 64×32 corresponderam à fixture final de 2026. A checagem de tipos e os 149 testes, incluindo o teste de ouro, passaram.
+
+## Relatório da noite
+
+- Layout e siglas conferidos no deploy existente. O Worker público retornou os 10 placares e `SAO` nas duas resoluções. A rodada tem duas páginas de resultados no 128×64 e três no 64×32. As 20 siglas são distintas e as exceções estão testadas. Os snapshots originais e a tag `brasileirao-v1` permanecem no estado inicial.
+- O servidor preserva o KV em falhas e sinaliza dados atrasados com um pixel âmbar. Na entressafra, consulta a tabela de hora em hora e os resultados a cada seis horas. O teste simula 1.440 ciclos idênticos e confirma até 24 escritas, incluindo o arranque. A rota `/saude` divulga estado, idade e cota da API-Football, usando apenas o cache.
+- A janela de pré-jogo foi definida como menos de duas horas. Os testes incluem a virada de dia no fuso de Brasília, rodada com horários distintos, adiamento, intervalo e pós-jogo. O efeito de gol exige aumento em relação a um placar conhecido e ignora correções para baixo. A temporada principal permanece fixada em 2026 até a publicação dos dados de 2027. O procedimento está em [TEMPORADA.md](TEMPORADA.md).
+- Os nove testes nativos passaram. O firmware mantém a renderização com buffers estáticos, usa timeout e backoff na rede e tem watchdog no loop de desenho. O Serial informa HTTP, heap livre, mínimo e tempo desde a última resposta aceita. A primeira tentativa de compilar os dois alvos em paralelo aos testes nativos encontrou concorrência no diretório do PlatformIO.
+- A bancada ainda precisa conferir os cabos, a imagem, as cores, o brilho e a memória com Wi-Fi, TLS e DMA ativos, além da recuperação após queda de rede. O roteiro está em [BANCADA.md](BANCADA.md). A primeira rodada real de 2027 ainda precisa de validação.
+- A sessão não fez chamadas diretas às APIs de futebol. Os testes ficaram restritos a fixtures e as verificações remotas consultaram apenas o Worker público.
+
+### Siglas verificadas na classificação de 2026
+
+```text
+Clube de Regatas do Flamengo -> FLA
+Sociedade Esportiva Palmeiras -> PAL
+Cruzeiro Esporte Clube -> CRU
+Fluminense Football Club -> FLU
+Esporte Clube Bahia -> BAH
+Club Athletico Paranaense -> CAP
+Santos Futebol Clube -> SAN
+Red Bull Bragantino -> RBB
+Clube de Regatas Vasco da Gama -> VAS
+Clube Atlético Mineiro -> CAM
+São Paulo Futebol Clube -> SAO
+Sport Club Corinthians Paulista -> COR
+Coritiba Foot Ball Club -> CFC
+Grêmio Foot-Ball Porto Alegrense -> GRE
+Mirassol Futebol Clube -> MIR
+Esporte Clube Vitória -> VIT
+Botafogo de Futebol e Regatas -> BOT
+Sport Club Internacional -> INT
+Clube do Remo -> REM
+Associação Chapecoense de Futebol -> CHA
+```
