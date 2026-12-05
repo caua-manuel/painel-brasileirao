@@ -1,4 +1,4 @@
-import { estadoAgora, intervaloDeConsulta, isTerminal, liveDeadlineMs, minuteMs, postDurationMs, type AgendaState } from './estado';
+import { estadoAgora, intervaloDeConsulta, isTerminal, liveDeadlineMs, minuteMs, postDurationMs, preGameWindowMs, type AgendaState } from './estado';
 import { competitionFor, defaultCompetition, type CompetitionId } from './competicoes';
 import { parseStored, writeChanged, type PanelKV } from './kv';
 import type { Match, Standing } from './match';
@@ -56,9 +56,11 @@ function goalIn(previous: Match[], current: Match[]): string | undefined {
   const scores = new Map(previous.map(match => [match.id, match]));
   for (const match of current) {
     const before = scores.get(match.id);
-    if (!before) continue;
-    if (before.homeScore !== null && match.homeScore !== null && match.homeScore > before.homeScore) return match.home;
-    if (before.awayScore !== null && match.awayScore !== null && match.awayScore > before.awayScore) return match.away;
+    if (!before || before.homeScore === null || before.awayScore === null ||
+        match.homeScore === null || match.awayScore === null) continue;
+    if (match.homeScore < before.homeScore || match.awayScore < before.awayScore) continue;
+    if (match.homeScore > before.homeScore) return match.home;
+    if (match.awayScore > before.awayScore) return match.away;
   }
 }
 
@@ -119,7 +121,7 @@ export async function refreshPanel(kv: PanelKV, football: FootballData, instant:
 
   const state = estadoAgora({ matches, completion: schedule.completion }, instant);
   const preGame = state === 'PRE_JOGO' ? matches.find(match => match.status === 'AGENDADO'
-    && now >= Date.parse(match.utcDate) - 10 * minuteMs && now < Date.parse(match.utcDate))?.id : undefined;
+    && now > Date.parse(match.utcDate) - preGameWindowMs && now < Date.parse(match.utcDate))?.id : undefined;
   const agendaRetry = schedule.agendaFailed && now >= (schedule.agendaRetryAt ?? 0);
   const dailyAgenda = state === 'SEM_JOGO' && schedule.day === day && (schedule.agendaSlot !== slot || agendaRetry);
   const preGameAgenda = preGame !== undefined && schedule.preGame !== preGame;

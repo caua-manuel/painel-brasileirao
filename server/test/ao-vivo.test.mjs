@@ -47,6 +47,7 @@ function harness({ fallback = false, exhausted = false } = {}) {
       return (await worker.fetch(request, env)).json();
     },
     goal() { score = fixture.goals.home; },
+    setHomeScore(value) { score = value; },
     provider,
   };
 }
@@ -69,6 +70,24 @@ test('captura real gera tela ao vivo nas duas resoluções, com gol temporário'
   expect((await game.panel()).telas[0].id).toBe('ao_vivo');
   await game.tick(3);
   expect((await game.panel()).telas[0].id).toBe('ao_vivo');
+});
+
+test('placar inicial, repetição e correção para baixo não geram gol', async () => {
+  const game = harness();
+  await game.init();
+  game.setHomeScore(3);
+  await game.tick(-6);
+  await game.tick(-3);
+  const goalShown = async () => (await game.panel()).telas.some(screen => screen.id === 'gol');
+  expect(await goalShown()).toBe(false);
+  game.setHomeScore(2);
+  await game.tick(0);
+  expect(await goalShown()).toBe(false);
+  await game.tick(3);
+  expect(await goalShown()).toBe(false);
+  game.setHomeScore(3);
+  await game.tick(6);
+  expect(await goalShown()).toBe(true);
 });
 
 test.each([false, true])('football-data mostra ponto âmbar com falha da API ou cota esgotada (%s)', async exhausted => {

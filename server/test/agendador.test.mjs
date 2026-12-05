@@ -48,7 +48,7 @@ function harness(selectMatch = () => pendingMatch) {
 test('estado puro considera pré-jogo, horário previsto e o teto, sem alterar o status', () => {
   const [match] = jogosDaAgenda({ matches: [pendingMatch] }, '2026-12-02');
   const agenda = { matches: [match] };
-  expect([-11, -10, 0, 31, 209, 210].map(offset => estadoAgora(agenda, start(offset)))).toEqual([
+  expect([-120, -119, 0, 31, 209, 210].map(offset => estadoAgora(agenda, start(offset)))).toEqual([
     'SEM_JOGO', 'PRE_JOGO', 'AO_VIVO', 'AO_VIVO', 'AO_VIVO', 'SEM_JOGO',
   ]);
   expect(match.status).toBe('AGENDADO');

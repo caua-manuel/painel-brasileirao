@@ -3,6 +3,7 @@ import type { Match } from './match';
 export const minuteMs = 60_000;
 export const liveDeadlineMs = 210 * minuteMs;
 export const postDurationMs = 15 * minuteMs;
+export const preGameWindowMs = 120 * minuteMs;
 export type State = 'SEM_JOGO' | 'PRE_JOGO' | 'AO_VIVO' | 'POS_JOGO';
 
 export interface AgendaState {
@@ -23,7 +24,7 @@ export function estadoAgora(agenda: AgendaState, agora: Date): State {
   })) return 'AO_VIVO';
   if (pending.some(match => {
     const kickoff = Date.parse(match.utcDate);
-    return now >= kickoff - 10 * minuteMs && now < kickoff;
+    return now > kickoff - preGameWindowMs && now < kickoff;
   })) return 'PRE_JOGO';
   if (!pending.length && agenda.completion && now < agenda.completion.startAt + postDurationMs) return 'POS_JOGO';
   return 'SEM_JOGO';
