@@ -11,7 +11,6 @@ function cacheKeys(id = defaultCompetition) {
   const prefix = id === defaultCompetition ? 'football' : `football:${id}`;
   return ['schedule', 'agenda', 'results', 'standings'].map(key => `${prefix}:${key}`);
 }
-const freshFor = 360 * minuteMs;
 const retryAfterFailure = 15 * minuteMs;
 
 interface Schedule {
@@ -75,18 +74,22 @@ function completionOf(matches: Match[], observedAt: number): AgendaState['comple
   return { observedAt, startAt };
 }
 
-async function cachedQuery<T>(kv: PanelKV, key: string, query: () => Promise<QueryResult<T>>): Promise<QueryResult<T>> {
+async function cachedQuery<T>(kv: PanelKV, key: string, query: () => Promise<QueryResult<T>>) {
   const result = await query();
-  if (result.ok) await writeChanged(kv, key, await kv.get(key), result.data);
-  return result;
+  if (!result.ok) return { result, changed: false };
+  const previous = await kv.get(key);
+  await writeChanged(kv, key, previous, result.data);
+  return { result, changed: JSON.stringify(result.data) !== previous };
 }
 
 export async function refreshPanel(kv: PanelKV, football: FootballData, instant: Date, id?: CompetitionId, live?: LiveSource): Promise<void> {
   const [scheduleKey, agendaKey, resultsKey, standingsKey] = cacheKeys(id);
   const now = instant.getTime();
-  const local = localDateTime(instant, competitionFor(id).fuso);
+  const competition = competitionFor(id);
+  const local = localDateTime(instant, competition.fuso);
   const day = local.slice(0, 10);
-  const slot = Math.floor(Number(local.slice(11, 13)) / 8);
+  const hour = Number(local.slice(11, 13));
+  const slot = Math.floor(hour / 8);
   const [storedSchedule, storedAgenda] = await Promise.all([kv.get(scheduleKey), kv.get(agendaKey)]);
   const previous = parseStored<Schedule>(storedSchedule);
   const teamCodesVersion = (id ?? defaultCompetition) === defaultCompetition ? 1 : undefined;
@@ -111,6 +114,8 @@ export async function refreshPanel(kv: PanelKV, football: FootballData, instant:
     matches = [];
   }
   if (teamCodesVersion !== undefined) schedule.teamCodesVersion = teamCodesVersion;
+  const seasonChanged = schedule.seasonEnd !== undefined && !schedule.seasonEnd.startsWith(`${competition.temporada}-`);
+  if (seasonChanged) delete schedule.seasonEnd;
 
   const state = estadoAgora({ matches, completion: schedule.completion }, instant);
   const preGame = state === 'PRE_JOGO' ? matches.find(match => match.status === 'AGENDADO'
@@ -136,7 +141,7 @@ export async function refreshPanel(kv: PanelKV, football: FootballData, instant:
     }
   }
 
-  const shouldRefreshAgenda = !previous || refreshTeamCodes || rollover || dailyAgenda || preGameAgenda || fallback || pastDeadlines.length > 0;
+  const shouldRefreshAgenda = !previous || seasonChanged || refreshTeamCodes || rollover || dailyAgenda || preGameAgenda || fallback || pastDeadlines.length > 0;
   if (shouldRefreshAgenda) {
     if (schedule.day === day) schedule.agendaSlot = slot;
     if (preGameAgenda) schedule.preGame = preGame;
@@ -157,7 +162,8 @@ export async function refreshPanel(kv: PanelKV, football: FootballData, instant:
       const baseline = schedule.live?.delayed ? schedule.live.matches : [];
       const goal = goalIn(baseline, active);
       if (goal) schedule.goal = { team: goal, at: now };
-      if (active.length) schedule.live = { matches: active, delayed: true };
+      if (!agenda.ok && schedule.live) schedule.live.delayed = true;
+      else if (active.length) schedule.live = { matches: active, delayed: true };
       else delete schedule.live;
     }
   }
@@ -177,27 +183,41 @@ export async function refreshPanel(kv: PanelKV, football: FootballData, instant:
   const postRefresh = current === 'POS_JOGO' && postSlot !== schedule.postSlot;
   const finalRefresh = completion && now >= completion.startAt + postDurationMs && !schedule.finalChecked;
   const dataRetry = (schedule.resultsFailed || schedule.standingsFailed) && now >= (schedule.dataRetryAt ?? 0);
-  const dailyRefresh = current === 'SEM_JOGO' && (schedule.dailyRefresh !== day || dataRetry);
+  const offSeason = current === 'SEM_JOGO' && schedule.seasonEnd !== undefined && day > schedule.seasonEnd;
+  const onTheHour = local.slice(14, 16) === '00';
+  const sixHourSlot = onTheHour && hour % 6 === 0;
+  const sharedRefresh = refreshTeamCodes || seasonChanged || postRefresh || finalRefresh || (!offSeason && current === 'SEM_JOGO'
+    && (schedule.dailyRefresh !== day || dataRetry));
+  const tableDue = sharedRefresh || (offSeason && (onTheHour || schedule.standingsAt === undefined && dataRetry));
+  const resultsDue = sharedRefresh || (offSeason && (sixHourSlot || schedule.resultsAt === undefined && dataRetry));
 
-  if (refreshTeamCodes || postRefresh || finalRefresh || dailyRefresh) {
+  if (tableDue || resultsDue) {
     if (postRefresh) schedule.postSlot = postSlot;
     if (finalRefresh) schedule.finalChecked = true;
     schedule.dailyRefresh = day;
-    const standings = await cachedQuery(kv, standingsKey, football.standings);
-    if (standings.ok) {
-      if (standings.seasonEnd) schedule.seasonEnd = standings.seasonEnd;
-      schedule.standingsAt = now;
-      refreshed.tabela = standings.data.length;
+    if (tableDue) {
+      const { result, changed } = await cachedQuery(kv, standingsKey, football.standings);
+      if (result.ok) {
+        if (result.seasonEnd) schedule.seasonEnd = result.seasonEnd;
+        // Confirma a tabela no KV a cada 6 h. As demais leituras só gravam mudanças.
+        if (!offSeason || sixHourSlot || changed || schedule.standingsFailed || schedule.standingsAt === undefined) {
+          schedule.standingsAt = now;
+          refreshed.tabela = result.data.length;
+        }
+      }
+      schedule.standingsFailed = !result.ok;
     }
-    const results = await cachedQuery(kv, resultsKey, () => football.results(instant, schedule.seasonEnd));
-    if (results.ok) {
-      schedule.resultsAt = now;
-      refreshed.resultados = results.data.length;
+    if (resultsDue) {
+      const { result } = await cachedQuery(kv, resultsKey, () => football.results(instant, schedule.seasonEnd));
+      if (result.ok) {
+        schedule.resultsAt = now;
+        refreshed.resultados = result.data.length;
+      }
+      schedule.resultsFailed = !result.ok;
     }
-    schedule.resultsFailed = !results.ok;
-    schedule.standingsFailed = !standings.ok;
-    if (results.ok && standings.ok) delete schedule.dataRetryAt;
-    else schedule.dataRetryAt = now + retryAfterFailure;
+    if (schedule.resultsFailed || schedule.standingsFailed) schedule.dataRetryAt ??= now + retryAfterFailure;
+    else delete schedule.dataRetryAt;
+    if (dataRetry && schedule.dataRetryAt) schedule.dataRetryAt = now + retryAfterFailure;
   }
 
   await writeChanged(kv, scheduleKey, storedSchedule, schedule);
@@ -211,19 +231,21 @@ export async function worldFromCache(kv: PanelKV, instant: Date, id?: Competitio
   const keys = cacheKeys(id);
   const [rawSchedule, rawAgenda, rawResults, rawStandings] = await Promise.all(keys.map(key => kv.get(key)));
   const schedule = parseStored<Schedule>(rawSchedule);
-  const usable = (updatedAt?: number, failed?: boolean) => updatedAt !== undefined && (!failed || now - updatedAt <= freshFor);
-  const matches = usable(schedule?.agendaAt, schedule?.agendaFailed)
-    ? (parseStored<Match[]>(rawAgenda) ?? []).filter(match => match.date === schedule?.day) : [];
+  const matches = (parseStored<Match[]>(rawAgenda) ?? []).filter(match => match.date === schedule?.day);
   const state = estadoAgora({ matches, completion: schedule?.completion }, instant);
   const today = localDateTime(instant, competitionFor(id).fuso).slice(0, 10);
   const live = state === 'AO_VIVO' ? activeMatches(schedule?.live?.matches ?? [], now) : [];
   const goal = schedule?.goal;
+  const dataAt = Math.max(schedule?.agendaAt ?? 0, schedule?.resultsAt ?? 0, schedule?.standingsAt ?? 0);
   return {
     mode: state.toLowerCase() as World['mode'],
     agenda: matches.filter(match => match.status === 'AGENDADO' && (match.date === today || state === 'AO_VIVO')
       && !live.some(active => active.utcDate === match.utcDate && active.home === match.home && active.away === match.away)),
-    results: usable(schedule?.resultsAt, schedule?.resultsFailed) ? parseStored<Match[]>(rawResults) ?? [] : [],
-    standings: usable(schedule?.standingsAt, schedule?.standingsFailed) ? parseStored<Standing[]>(rawStandings) ?? [] : [],
+    results: parseStored<Match[]>(rawResults) ?? [],
+    standings: parseStored<Standing[]>(rawStandings) ?? [],
+    dataAt: dataAt || undefined,
+    delayed: Boolean(schedule?.agendaFailed || schedule?.resultsFailed || schedule?.standingsFailed),
+    offSeason: state === 'SEM_JOGO' && schedule?.seasonEnd !== undefined && today > schedule.seasonEnd,
     live,
     liveDelayed: schedule?.live?.delayed,
     goal: live.length && goal && now >= goal.at && now - goal.at < goalWindowMs ? goal.team : undefined,

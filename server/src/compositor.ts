@@ -37,6 +37,7 @@ export function compose(input: SimulatedMatch | World, [width, height]: Resoluti
   const competition = competitionFor(config.competicao);
   const world = 'agenda' in input ? input : simulatedWorld(input, competition.id === defaultCompetition);
   const wide = width === 128;
+  const resultsDuration = world.offSeason ? 7000 : 5000;
   const center = (value: string, size: FontSize = 1) => Math.floor((width - textWidth(value, size)) / 2);
   const header = (title: string, color: Color, right?: string): DrawCommand[] => {
     if (!wide) return [];
@@ -99,7 +100,7 @@ export function compose(input: SimulatedMatch | World, [width, height]: Resoluti
       const separateScore = textWidth(score) > width - 2 * (teamWidth + 2);
       const rowHeight = separateScore ? 16 : 8;
       if (!screen || y + rowHeight > height) {
-        screen = { id, dur_ms: live ? 6000 : 5000, cmds: live ? liveIndicator() : [] };
+        screen = { id, dur_ms: live ? 6000 : resultsDuration, cmds: live ? liveIndicator() : [] };
         output.push(screen);
         y = 0;
       }
@@ -137,7 +138,7 @@ export function compose(input: SimulatedMatch | World, [width, height]: Resoluti
         text(63, y, match.away, colors.white), text(width - 2 - textWidth('FIM'), y, 'FIM', colors.gray),
       ];
     })];
-    return { id: 'resultados', dur_ms: 5000, cmds };
+    return { id: 'resultados', dur_ms: resultsDuration, cmds };
   }
 
   function tableScreen(rows: World['standings']): Screen {
@@ -145,7 +146,7 @@ export function compose(input: SimulatedMatch | World, [width, height]: Resoluti
     const rowHeight = wide ? 10 : 8;
     const altura = rows.length * rowHeight;
     const area_h = Math.min(height - area_y, altura);
-    const px_s = config.rolagem_px_s;
+    const px_s = world.offSeason ? Math.min(10, config.rolagem_px_s) : config.rolagem_px_s;
     const pausa_ms = 2000;
     const relegation = world.standings.length - competition.rebaixados;
     const cmds = rows.flatMap(({ team, position, points, playedGames }, index) => {
@@ -209,6 +210,14 @@ export function compose(input: SimulatedMatch | World, [width, height]: Resoluti
     config,
     telas: selectScreens(),
   };
+  if (world.delayed && !config.standby) {
+    if (!list.telas.length) list.telas.push(todayScreen([]));
+    for (const screen of list.telas) {
+      const indicator: DrawCommand = ['rect', width - 1, height - 1, 1, 1, colors.gold];
+      if (screen.rolagem) screen.fixos = [...(screen.fixos ?? []), indicator];
+      else screen.cmds.push(indicator);
+    }
+  }
   if (competition.id !== defaultCompetition) {
     while (new TextEncoder().encode(JSON.stringify(list)).length > 8192) {
       const ids = list.telas.map(screen => screen.id);

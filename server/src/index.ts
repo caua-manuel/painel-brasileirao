@@ -112,7 +112,7 @@ export function createWorker(requestProvider: typeof fetch = fetch) {
 
   async function fetchPanel(request: Request, env: Env = {}): Promise<Response> {
     const url = new URL(request.url);
-    if (request.method === 'OPTIONS' && (url.pathname === '/config' || url.pathname === '/painel')) {
+    if (request.method === 'OPTIONS' && ['/config', '/painel', '/saude'].includes(url.pathname)) {
       return new Response(null, { status: 204, headers: cors });
     }
     if (url.pathname === '/config') {
@@ -121,6 +121,21 @@ export function createWorker(requestProvider: typeof fetch = fetch) {
     }
     if (request.method !== 'GET') return new Response(null, { status: 405, headers: { ...cors, Allow: 'GET' } });
     if (url.pathname === '/') return new Response('Football data provided by the Football-Data.org API.', { headers: cors });
+    if (url.pathname === '/saude') {
+      const now = new Date();
+      const kv = env.PANEL_KV;
+      const config = await readConfig(kv);
+      const competition = competitionFor(config.competicao);
+      const [world, quota] = kv ? await Promise.all([
+        worldFromCache(kv, now, config.competicao), createQuota(kv, env, () => now).usedToday('api-football'),
+      ]) : [undefined, 0];
+      const mode = env.MODO_SIMULADO === '1' || config.simulado ? simulate(now, config.competicao).mode : world?.mode ?? 'sem_jogo';
+      return Response.json({
+        versao: 1, competicao: competition.id, estado: mode.toUpperCase(),
+        idade_ultimo_dado_s: world?.dataAt === undefined ? null : Math.max(0, Math.floor((now.getTime() - world.dataAt) / 1000)),
+        cota_api_football_hoje: quota,
+      }, { headers: noStore });
+    }
     if (url.pathname !== '/painel') return new Response(null, { status: 404, headers: cors });
 
     const width = url.searchParams.get('w');

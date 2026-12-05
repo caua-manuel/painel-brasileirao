@@ -8,5 +8,8 @@ export interface World {
   standings: Standing[];
   live?: Pick<Match, 'home' | 'away' | 'homeScore' | 'awayScore' | 'minute' | 'status'>[];
   liveDelayed?: boolean;
+  delayed?: boolean;
+  offSeason?: boolean;
+  dataAt?: number;
   goal?: string;
 }
