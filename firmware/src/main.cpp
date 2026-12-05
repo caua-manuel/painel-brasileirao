@@ -85,13 +85,18 @@ bool displayReady;
 struct NetworkSettings { const char* base; const char* ssid; const char* password; };
 NetworkSettings networkSettings{SERVER_URL, WIFI_SSID, WIFI_PASSWORD};
 
-bool requestPanel(WiFiClient& transport, const char* url, panel::DrawList& candidate) {
+struct PanelResponse {
+  int status;
+  bool accepted;
+};
+
+PanelResponse requestPanel(WiFiClient& transport, const char* url, panel::DrawList& candidate) {
   HTTPClient http;
   http.useHTTP10(true); // O corpo pode ser lido diretamente, sem moldura de chunks.
   http.setConnectTimeout(HTTP_TIMEOUT_MS);
   http.setTimeout(HTTP_TIMEOUT_MS);
   http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
-  if (!http.begin(transport, url)) return false;
+  if (!http.begin(transport, url)) return {0, false};
   const char* headers[] = {"Transfer-Encoding", "Content-Encoding"};
   http.collectHeaders(headers, 2);
   http.addHeader("Accept-Encoding", "identity");
@@ -109,17 +114,17 @@ bool requestPanel(WiFiClient& transport, const char* url, panel::DrawList& candi
     }
   }
   http.end();
-  return ok;
+  return {status, ok};
 }
 
-bool loadPanel(const char* url, panel::DrawList& candidate) {
+PanelResponse loadPanel(const char* url, panel::DrawList& candidate) {
 #if DEV_INSECURE
   if (strncmp(url, "http://", 7) == 0) {
     WiFiClient plain;
     return requestPanel(plain, url, candidate);
   }
 #endif
-  if (strncmp(url, "https://", 8) != 0 || !url[8]) return false;
+  if (strncmp(url, "https://", 8) != 0 || !url[8]) return {0, false};
   WiFiClientSecure tls;
   tls.setHandshakeTimeout(HTTP_TIMEOUT_MS / 1000);
 #if DEV_INSECURE
@@ -128,6 +133,12 @@ bool loadPanel(const char* url, panel::DrawList& candidate) {
   tls.setCACert(WORKER_ROOTS);
 #endif
   return requestPanel(tls, url, candidate);
+}
+
+void logNetwork(const char* state, int status, bool received, uint32_t receivedAt) {
+  const long age = received ? static_cast<long>((millis() - receivedAt) / 1000U) : -1L;
+  Serial.printf("painel %s http=%d heap=%lu min=%lu idade_s=%ld\n", state, status,
+    static_cast<unsigned long>(ESP.getFreeHeap()), static_cast<unsigned long>(ESP.getMinFreeHeap()), age);
 }
 
 void networkTask(void* context) {
@@ -149,8 +160,11 @@ void networkTask(void* context) {
   WiFi.setAutoReconnect(false);
   uint32_t wifiWait = WIFI_RETRY_MIN_MS;
   uint32_t pollMs = 20000;
+  bool received = false;
+  uint32_t receivedAt = 0;
 #if !DEV_INSECURE
   bool ntpStarted = false;
+  bool loggedNtp = false;
 #endif
 
   for (;;) {
@@ -159,6 +173,7 @@ void networkTask(void* context) {
       const uint32_t startedAt = millis();
       while (WiFi.status() != WL_CONNECTED && millis() - startedAt < wifiWait) delay(100);
       if (WiFi.status() != WL_CONNECTED) {
+        logNetwork("wifi", 0, received, receivedAt);
         wifiWait = std::min(wifiWait * 2, WIFI_RETRY_MAX_MS);
         continue;
       }
@@ -170,6 +185,10 @@ void networkTask(void* context) {
       ntpStarted = true;
     }
     if (time(nullptr) < 1704067200) {
+      if (!loggedNtp) {
+        logNetwork("ntp", 0, received, receivedAt);
+        loggedNtp = true;
+      }
       delay(1000);
       continue;
     }
@@ -185,13 +204,17 @@ void networkTask(void* context) {
       if (!pending) break;
       delay(FRAME_INTERVAL_MS);
     }
-    if (loadPanel(url, shared.lists[next])) {
+    const PanelResponse response = loadPanel(url, shared.lists[next]);
+    if (response.accepted) {
+      receivedAt = millis();
+      received = true;
       pollMs = shared.lists[next].pollMs;
       xSemaphoreTake(shared.lock, portMAX_DELAY);
-      shared.receivedAt = millis();
+      shared.receivedAt = receivedAt;
       shared.pending = true;
       xSemaphoreGive(shared.lock);
     }
+    logNetwork(response.accepted ? "ok" : "falha", response.status, received, receivedAt);
     const uint32_t startedAt = millis();
     while (WiFi.status() == WL_CONNECTED && millis() - startedAt < pollMs) delay(100);
   }
@@ -214,6 +237,8 @@ void setup() {
   if (!shared.lock || xTaskCreate(networkTask, "panel-network", 8192, &networkSettings, 1, nullptr) != pdPASS) {
     Serial.println("Falha ao iniciar a rede.");
   }
+  // O loop de desenho deve progredir sem depender da conexão TLS da outra tarefa.
+  enableLoopWDT();
 }
 
 void loop() {
