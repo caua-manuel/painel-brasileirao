@@ -61,6 +61,7 @@ Cada fatia é verificável sozinha. O Codex pega qualquer ticket cujos bloqueios
 ## 09 — Medição de memória do ESP32 (hardware)
 **O que entrega:** programa de teste com 1 painel: HTTPS ao servidor + DMA da matriz; relatório de heap livre.
 **Bloqueado por:** nenhum (precisa do painel físico).
+**Estado:** pronto para bancada (07/12/2026). O firmware publicado em `/gravar/` imprime o heap após o DMA no boot e o comando `relatorio` traz heap livre, mínimo desde o boot e alerta abaixo de 30 KB. Falta a medição na placa.
 - [ ] Relatório com heap livre em 64×32 e a projeção para 128×64
 - [ ] Decisão registrada sobre a profundidade de cor
 
@@ -86,6 +87,7 @@ Cada fatia é verificável sozinha. O Codex pega qualquer ticket cujos bloqueios
 ## 13 — Teste de campo e atraso
 **O que entrega:** painel funcionando durante um jogo real; relatório comparando com a TV e medindo o atraso das duas fontes.
 **Bloqueado por:** 11, 12.
+**Estado:** pronto para bancada (07/12/2026). Gravação pelo navegador, Wi-Fi pelo celular, modo de teste e relatório serial prontos; roteiro em [BANCADA.md](BANCADA.md). Falta montar o painel e acompanhar um jogo real.
 - [ ] Tabela de atraso por fonte preenchida
 - [ ] Decisão registrada: manter grátis ou avaliar plano pago
 

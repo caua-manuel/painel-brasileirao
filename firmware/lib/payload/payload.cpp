@@ -239,7 +239,7 @@ bool readList(ByteInput& input, DrawList& output) {
   Wire wire(input);
   output.length = output.commandCount = output.stringCount = 0;
   output.pollMs = 20000;
-  output.brightness = 55;
+  output.brightness = defaultBrightness;
   output.standby = false;
   bool schema = false;
   bool screens = false;

@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gravar o Painel Brasileirão na ESP32</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module"></script>
+<style>
+  :root { color-scheme: dark; --verde: #1f9d4c; --fundo: #101214; --cartao: #1a1d21; --borda: #333a40; --texto: #e9ecef; --apagado: #aab2bb; }
+  body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--fundo); color: var(--texto); }
+  main { max-width: 46rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+  h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
+  h2 { font-size: 1.15rem; margin: 2rem 0 .5rem; }
+  .sub { color: var(--apagado); margin-top: 0; }
+  .cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: .6rem; padding: 1rem 1.1rem; }
+  .aviso { border-color: #8a6d1a; background: #241f10; }
+  ol { padding-left: 1.3rem; }
+  .preset { display: flex; gap: .7rem; align-items: flex-start; padding: .7rem .5rem; border-radius: .5rem; cursor: pointer; }
+  .preset:hover { background: #22262b; }
+  .preset input { margin-top: .35rem; transform: scale(1.2); }
+  .preset small { display: block; color: var(--apagado); }
+  .instalar { margin-top: 1rem; }
+  button { font: inherit; background: var(--verde); color: #fff; border: 0; border-radius: .45rem; padding: .6rem 1rem; cursor: pointer; }
+  button.secundario { background: #2c3238; }
+  button:disabled { opacity: .5; cursor: default; }
+  a { color: #7cc4ff; }
+  code { background: #23272c; padding: .1rem .3rem; border-radius: .25rem; }
+  #saida { width: 100%; box-sizing: border-box; height: 16rem; background: #07090a; color: #cfe8d5; border: 1px solid var(--borda);
+           border-radius: .45rem; padding: .6rem; font: 13px/1.35 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow: auto; }
+  .linha { display: flex; flex-wrap: wrap; gap: .5rem; margin: .7rem 0; }
+  .versao { color: var(--apagado); font-size: .9rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Gravar o Painel Brasileirão</h1>
+  <p class="sub">Grava o programa na ESP32 direto pelo navegador. Não precisa instalar nada além do driver USB, se o computador pedir.</p>
+
+  <div class="cartao">
+    <ol>
+      <li>Use o <b>Chrome</b> ou o <b>Edge</b> num computador (no celular não funciona).</li>
+      <li>Conecte a ESP32 no computador com um cabo USB <b>de dados</b> (cabo só de carregar não serve).</li>
+      <li>Escolha abaixo o modelo da sua montagem e clique em <b>Instalar</b>. Escolha a porta que aparecer (ex.: <code>CP2102</code>, <code>CH340</code> ou <code>USB Serial</code>).</li>
+      <li>Quando perguntar se quer apagar o dispositivo, marque <b>Apagar</b> na primeira vez.</li>
+    </ol>
+  </div>
+
+  <div class="cartao aviso" style="margin-top:1rem">
+    <b>Nenhuma porta aparece?</b> Instale o driver USB do chip da sua placa e conecte de novo:
+    <ul>
+      <li>Chip <b>CP210x</b> (Silicon Labs): <a href="https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers" rel="noopener" target="_blank">driver oficial da Silicon Labs</a></li>
+      <li>Chip <b>CH340/CH341</b> (WCH): <a href="https://www.wch-ic.com/downloads/CH341SER_EXE.html" rel="noopener" target="_blank">driver oficial da WCH (Windows)</a> · <a href="https://www.wch-ic.com/downloads/CH34XSER_MAC_ZIP.html" rel="noopener" target="_blank">macOS</a></li>
+    </ul>
+    O nome do chip costuma estar escrito perto do conector USB da placa. Se a gravação travar em "Connecting", segure o botão <b>BOOT</b> da placa até começar.
+  </div>
+
+  <h2>1. Escolha o modelo</h2>
+  <div class="cartao" id="presets"><p>Carregando os modelos…</p></div>
+
+  <div class="instalar">
+    <esp-web-install-button id="instalar">
+      <button slot="activate">Instalar</button>
+      <span slot="unsupported">Este navegador não grava a ESP32. Abra esta página no <b>Chrome</b> ou no <b>Edge</b> de um computador.</span>
+      <span slot="not-allowed">A gravação só funciona em página segura (https). Abra o endereço oficial desta página.</span>
+    </esp-web-install-button>
+  </div>
+  <p class="versao" id="versao"></p>
+
+  <h2>2. Configure o Wi-Fi pelo celular</h2>
+  <div class="cartao">
+    <ol>
+      <li>Depois de gravar, o painel mostra <code>CONECTE NO WI-FI PAINEL-SETUP</code>.</li>
+      <li>No celular, entre na rede Wi-Fi <b>Painel-Setup</b> (sem senha). A página de configuração abre sozinha; se não abrir, acesse <code>http://192.168.4.1</code>.</li>
+      <li>Escolha a sua rede, digite a senha e toque em <b>Salvar e reiniciar</b>.</li>
+      <li>Para trocar de rede depois: segure o botão <b>BOOT</b> da placa por 5 segundos.</li>
+    </ol>
+  </div>
+
+  <h2>3. Relatório e modo de teste (pelo cabo USB)</h2>
+  <div class="cartao">
+    <p>Feche a janela de instalação antes. Clique em <b>Conectar</b> e escolha a mesma porta. A placa pode reiniciar ao conectar.</p>
+    <div class="linha">
+      <button id="conectar">Conectar</button>
+      <button class="secundario" data-cmd="relatorio" disabled>Pedir relatório</button>
+      <button class="secundario" data-cmd="teste" disabled>Modo de teste</button>
+      <button class="secundario" data-cmd="sair" disabled>Sair do teste</button>
+      <button class="secundario" data-cmd="portal" disabled>Abrir portal Wi-Fi</button>
+      <button class="secundario" id="copiar">Copiar tudo</button>
+    </div>
+    <div id="saida" aria-live="polite"></div>
+    <p class="sub" id="serial-info"></p>
+  </div>
+
+  <p style="margin-top:2rem">Roteiro completo da bancada, com checklist: <a href="../bancada/">abrir o guia</a>. · <a href="../">Simulador do painel</a></p>
+</main>
+
+<script type="module">
+const lista = document.getElementById('presets');
+const botao = document.getElementById('instalar');
+
+function escolher(preset) {
+  botao.setAttribute('manifest', `firmware/${preset.manifest}`);
+  localStorage.setItem('painel-preset', preset.id);
+}
+
+try {
+  const resposta = await fetch('firmware/presets.json', { cache: 'no-cache' });
+  if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+  const { version, presets } = await resposta.json();
+  const salvo = localStorage.getItem('painel-preset');
+  const inicial = presets.find(p => p.id === salvo) ?? presets[0];
+  lista.replaceChildren(...presets.map(preset => {
+    const rotulo = document.createElement('label');
+    rotulo.className = 'preset';
+    const radio = document.createElement('input');
+    radio.type = 'radio';
+    radio.name = 'preset';
+    radio.value = preset.id;
+    radio.checked = preset === inicial;
+    radio.addEventListener('change', () => escolher(preset));
+    const texto = document.createElement('span');
+    const nome = document.createElement('b');
+    nome.textContent = preset.name;
+    const detalhe = document.createElement('small');
+    detalhe.textContent = preset.detail;
+    texto.append(nome, detalhe);
+    rotulo.append(radio, texto);
+    return rotulo;
+  }));
+  escolher(inicial);
+  document.getElementById('versao').textContent = `Versão do firmware: ${version}`;
+} catch (erro) {
+  lista.textContent = `Não foi possível carregar os modelos (${erro.message}). Recarregue a página.`;
+}
+
+// Console serial mínimo (Web Serial) para os comandos do firmware.
+const saida = document.getElementById('saida');
+const info = document.getElementById('serial-info');
+const comandos = [...document.querySelectorAll('[data-cmd]')];
+let porta = null;
+let escritor = null;
+
+function mostrar(texto) {
+  saida.textContent += texto;
+  if (saida.textContent.length > 60000) saida.textContent = saida.textContent.slice(-40000);
+  saida.scrollTop = saida.scrollHeight;
+}
+
+async function ler() {
+  const decodificador = new TextDecoderStream();
+  porta.readable.pipeTo(decodificador.writable).catch(() => {});
+  const leitor = decodificador.readable.getReader();
+  try {
+    for (;;) {
+      const { value, done } = await leitor.read();
+      if (done) break;
+      mostrar(value);
+    }
+  } catch (erro) {
+    mostrar(`\n[conexão encerrada: ${erro.message}]\n`);
+  }
+  comandos.forEach(b => (b.disabled = true));
+  info.textContent = 'Desconectado.';
+}
+
+document.getElementById('conectar').addEventListener('click', async () => {
+  if (!('serial' in navigator)) {
+    info.textContent = 'Este navegador não acessa a porta USB. Use o Chrome ou o Edge num computador.';
+    return;
+  }
+  try {
+    porta = await navigator.serial.requestPort();
+    await porta.open({ baudRate: 115200 });
+    // DTR e RTS desligados: a placa roda normalmente, sem entrar no modo de gravação.
+    await porta.setSignals({ dataTerminalReady: false, requestToSend: false });
+    const codificador = new TextEncoderStream();
+    codificador.readable.pipeTo(porta.writable).catch(() => {});
+    escritor = codificador.writable.getWriter();
+    comandos.forEach(b => (b.disabled = false));
+    info.textContent = 'Conectado a 115200. Clique em "Pedir relatório" e depois em "Copiar tudo".';
+    ler();
+  } catch (erro) {
+    info.textContent = `Não foi possível conectar: ${erro.message}`;
+  }
+});
+
+for (const b of comandos) {
+  b.addEventListener('click', async () => {
+    if (!escritor) return;
+    mostrar(`\n> ${b.dataset.cmd}\n`);
+    await escritor.write(`${b.dataset.cmd}\n`);
+  });
+}
+
+document.getElementById('copiar').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(saida.textContent);
+    info.textContent = 'Texto copiado. Cole na conversa.';
+  } catch {
+    getSelection().selectAllChildren(saida);
+    info.textContent = 'Selecionei o texto: use Ctrl+C para copiar.';
+  }
+});
+</script>
+</body>
+</html>

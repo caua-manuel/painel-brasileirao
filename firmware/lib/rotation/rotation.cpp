@@ -6,7 +6,7 @@ namespace panel {
 namespace {
 
 constexpr uint32_t blinkStepMs = 250;
-constexpr uint32_t staleAfterMs = 90000;
+constexpr uint32_t staleAfterMs = 120000;
 
 uint8_t brightnessFor(uint8_t percent, bool blink, uint32_t elapsed) {
   const unsigned limited = std::max(5u, std::min(100u, unsigned(percent)));

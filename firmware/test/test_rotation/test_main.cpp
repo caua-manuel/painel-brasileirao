@@ -59,16 +59,16 @@ void goalInterruptsBlinksAndDoesNotReplayTheSameAlert() {
 void offlineKeepsTheListAndStandbyBlanksImmediately() {
   panel::Rotation rotation;
   rotation.accept(list, 0, 0);
-  TEST_ASSERT_FALSE(rotation.frame(90000).stale);
-  TEST_ASSERT_TRUE(rotation.frame(90001).stale);
-  TEST_ASSERT_TRUE(rotation.frame(90001).index != panel::noScreen);
-  rotation.accept(list, 90100, 90100);
-  TEST_ASSERT_FALSE(rotation.frame(90100).stale);
+  TEST_ASSERT_FALSE(rotation.frame(120000).stale);
+  TEST_ASSERT_TRUE(rotation.frame(120001).stale);
+  TEST_ASSERT_TRUE(rotation.frame(120001).index != panel::noScreen);
+  rotation.accept(list, 120100, 120100);
+  TEST_ASSERT_FALSE(rotation.frame(120100).stale);
 
-  rotation.accept(alert, 90200, 90200);
-  TEST_ASSERT_TRUE(rotation.frame(90200).goal);
+  rotation.accept(alert, 120200, 120200);
+  TEST_ASSERT_TRUE(rotation.frame(120200).goal);
   list.standby = true;
-  rotation.accept(list, 90250, 90250);
+  rotation.accept(list, 120250, 120250);
   const auto blank = rotation.frame(200000);
   TEST_ASSERT_EQUAL_UINT(panel::noScreen, blank.index);
   TEST_ASSERT_EQUAL_UINT8(0, blank.brightness);

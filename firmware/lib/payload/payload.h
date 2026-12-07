@@ -5,6 +5,8 @@
 namespace panel {
 
 constexpr size_t maxPayloadBytes = 8192;
+// Brilho (%) usado quando a resposta não traz config.brilho válido. Baixo para poupar a fonte.
+constexpr uint8_t defaultBrightness = 30;
 
 class ByteInput {
  public:

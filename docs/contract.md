@@ -19,7 +19,7 @@ O corpo JSON cabe em 8 KiB (8.192 bytes). Sem telas com rolagem, o corpo tem men
 | --- | --- | --- |
 | `modo` | `auto`, `so_ao_vivo`, `so_tabela` ou `tela_fixa`. Controla quais telas o compositor devolve. | `auto` |
 | `tela_fixa` | `hoje`, `resultados` ou `tabela`. Seleciona a tela quando `config.modo` é `tela_fixa`. | `tabela` |
-| `brilho` | Número de 5 a 100, inclusive. O firmware aplica esse percentual de brilho. | `55` |
+| `brilho` | Número de 5 a 100, inclusive. O firmware aplica esse percentual de brilho, limitado ao teto do preset de hardware (80% por padrão); antes da primeira resposta usa 30%. | `55` |
 | `rolagem_px_s` | Número de 6 a 30, inclusive. O compositor usa essa velocidade em pixels por segundo na tabela. | `14` |
 | `simulado` | Booleano. `true` força o uso do jogo simulado. O servidor também usa o jogo simulado quando falta a configuração do provedor real ou `MODO_SIMULADO=1`. | `false` |
 | `standby` | Booleano. Com `true`, o compositor devolve `telas: []` em qualquer modo e o firmware apaga o painel. | `false` |
