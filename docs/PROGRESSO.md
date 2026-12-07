@@ -90,3 +90,9 @@ Flash: 76,6% (+54 KB). Os cinco presets têm a mesma RAM estática.
 ### Ainda depende da placa
 
 Ordem dos módulos, cores, varredura e chip reais; heap livre com TLS e DMA ativos (tickets 09 e 10); recuperação após queda de Wi-Fi; efeito de gol; comportamento do portal cativo em Android e iPhone; consumo da fonte; varredura 1/8. O roteiro está em [BANCADA.md](BANCADA.md).
+
+### Verificação remota
+
+- PR #8 mesclado em `118235a` depois da CI verde: 19 testes nativos, cinco presets compilados com binário completo, 159 testes do servidor, typecheck e varredura de segredos.
+- O workflow do Pages publicou o simulador, o gravador e o guia. Os endereços [/gravar/](https://caua-manuel.github.io/painel-brasileirao/gravar/), [/bancada/](https://caua-manuel.github.io/painel-brasileirao/bancada/), a raiz, o `presets.json`, os cinco manifestos e os cinco binários responderam HTTP 200. O `firmware-site.mjs check` validou a cópia baixada do Pages (versão `1.1.0+118235a`).
+- Não foi feito: gravação real pelo navegador e teste do portal cativo, que dependem da placa. A tag `brasileirao-v1`, os snapshots de ouro, o Worker e o KV não foram alterados.
