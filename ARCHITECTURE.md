@@ -109,7 +109,7 @@ Interface `Provedor`: `jogosDoDia()`, `ao_vivo()` e `tabela()` (cada método opc
 Falhas e respostas:
 - Em AO_VIVO, uma falha ou cota esgotada na API-Football aciona o fallback para a agenda da football-data.org onde houver cobertura. O compositor mostra um ponto âmbar no placar de fallback.
 - Quando a football-data fica fora do ar, o painel conserva os últimos dados válidos do KV e sinaliza o atraso com um pixel âmbar.
-- **Dado velho no painel:** se a resposta do servidor tem > 90 s, o firmware mostra o último estado com um ponto vermelho no canto.
+- **Dado velho no painel:** se a última resposta válida tem mais de 2 min, o firmware mantém o último estado com um ponto vermelho no canto.
 - **Trocar de provedor:** novo adaptador + mudança de uma linha de configuração.
 
 ## 5. Telas e firmware
@@ -131,7 +131,7 @@ Firmware (ESP32 clássico WROOM-32, PlatformIO):
 - Consulta a cada `proxima_consulta_s` (padrão 20 s) por HTTPS **[?]**. TLS usa ~40 KB de heap e o DMA da matriz 128×64 também é grande; o ticket 09 mede a folga e define a profundidade de cor. Se não couber, plano B: reduzir a cor para 4–5 bits antes de qualquer outra mudança.
 - Sem alocação dinâmica no laço de desenho; a lista é lida para um buffer fixo e a rotação roda localmente com `dur_ms`.
 - Offline: mantém a última lista e acende o ponto vermelho. Reconecta o Wi-Fi com espera crescente.
-- Segredos em `secrets.h` (ignorado pelo git); `secrets.example.h` só com placeholders.
+- Wi-Fi e endereço do servidor são configurados pelo portal `Painel-Setup` e gravados na NVS; o binário publicado não tem credenciais. `secrets.h` (ignorado pelo git) é opcional para compilação local; `secrets.example.h` só com placeholders.
 
 ## 6. Estratégia de testes
 

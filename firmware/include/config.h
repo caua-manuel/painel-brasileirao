@@ -1,34 +1,39 @@
 #pragma once
 
 #include <stdint.h>
+#include "hardware.h"
 
-constexpr uint32_t WIFI_RETRY_MIN_MS = 2000;
+// Versão exibida no relatório. A CI acrescenta o commit com -D FIRMWARE_BUILD=\"abc1234\".
+#define FIRMWARE_VERSION "1.1.0"
+#ifndef FIRMWARE_BUILD
+#define FIRMWARE_BUILD "local"
+#endif
+
+constexpr uint32_t WIFI_RETRY_MIN_MS = 10000;
 constexpr uint32_t WIFI_RETRY_MAX_MS = 60000;
 constexpr uint32_t HTTP_TIMEOUT_MS = 5000;
 constexpr uint32_t FRAME_INTERVAL_MS = 40;
 constexpr char NTP_SERVER[] = "time.cloudflare.com";
 
-#ifndef PANEL_2X2
-#define PANEL_2X2 1
-#endif
+// Endereço público do Worker, usado quando o portal e o secrets.h não definem outro.
+constexpr char DEFAULT_SERVER_URL[] = "https://painel-brasileirao.painel-brasileirao.workers.dev";
+constexpr char SETUP_AP_NAME[] = "Painel-Setup";
+
+// Botão BOOT (GPIO 0): apertar nos primeiros segundos após ligar entra no modo de teste;
+// segurar por 5 s durante o uso abre o portal de Wi-Fi.
+constexpr int BOOT_BUTTON = 0;
+constexpr uint32_t BOOT_TEST_WINDOW_MS = 3000;
+constexpr uint32_t BOOT_PORTAL_HOLD_MS = 5000;
+constexpr uint32_t PORTAL_TIMEOUT_MS = 10UL * 60UL * 1000UL;
+constexpr uint32_t LOW_HEAP_BYTES = 30UL * 1024UL;
 
 #ifndef DEV_INSECURE
 #define DEV_INSECURE 0
 #endif
 
-constexpr int MODULE_WIDTH = 64;
-constexpr int MODULE_HEIGHT = 32;
-constexpr int PANEL_ROWS = PANEL_2X2 ? 2 : 1;
-constexpr int PANEL_COLUMNS = PANEL_2X2 ? 2 : 1;
+constexpr int MODULE_WIDTH = HW_MODULE_W;
+constexpr int MODULE_HEIGHT = HW_MODULE_H;
+constexpr int PANEL_ROWS = HW_ROWS;
+constexpr int PANEL_COLUMNS = HW_COLS;
 constexpr int PANEL_WIDTH = MODULE_WIDTH * PANEL_COLUMNS;
 constexpr int PANEL_HEIGHT = MODULE_HEIGHT * PANEL_ROWS;
-
-// GPIO padrão da biblioteca no ESP32 clássico. E fica desconectado no 64×32 1/16.
-constexpr int8_t HUB75_R1 = 25, HUB75_G1 = 26, HUB75_B1 = 27;
-constexpr int8_t HUB75_R2 = 14, HUB75_G2 = 12, HUB75_B2 = 13;
-constexpr int8_t HUB75_A = 23, HUB75_B = 19, HUB75_C = 5, HUB75_D = 17, HUB75_E = -1;
-constexpr int8_t HUB75_LAT = 4, HUB75_OE = 15, HUB75_CLK = 16;
-
-// Opções da biblioteca, incluindo FM6126A para módulos que usam esse chip.
-#define HUB75_DRIVER SHIFTREG
-#define HUB75_CHAIN CHAIN_TOP_RIGHT_DOWN

@@ -26,7 +26,9 @@ Painel HUB75 com ESP32 para mostrar agenda do dia, resultados e tabela do Brasil
 
 ## Firmware e publicação
 
-Rode `pio test -e native` em `firmware/` para verificar o parser, a rotação e a renderização pixel a pixel. Consulte o [roteiro de bancada](docs/BANCADA.md) para gravar e testar a placa.
+**Gravar a placa sem programar:** abra o [gravador web](https://caua-manuel.github.io/painel-brasileirao/gravar/) no Chrome ou Edge, escolha o modelo e clique em Instalar. O Wi-Fi é configurado pelo celular na rede `Painel-Setup`. O passo a passo, com modo de teste, relatório e checklist, está no [guia da bancada](docs/BANCADA.md) ([versão para celular](https://caua-manuel.github.io/painel-brasileirao/bancada/)).
+
+Para desenvolver, rode `pio test -e native` em `firmware/` (parser, rotação, renderização pixel a pixel, modo de teste e relatório). `bash scripts/build-firmware.sh` compila todos os presets de [firmware/include/hardware.h](firmware/include/hardware.h) e gera os binários completos com os manifestos do ESP Web Tools. Detalhes no [README do firmware](firmware/README.md).
 
 Para publicar o Worker, rode `npm run typecheck` e `npm test` em `server/`. Com acesso à conta de produção e seus segredos já configurados, rode `npx wrangler deploy` e depois:
 
@@ -39,7 +41,7 @@ Veja o [guia de deploy](docs/DEPLOY.md) e a [troca de temporada](docs/TEMPORADA.
 ## Publicar o simulador no GitHub Pages
 
 1. No repositório, abra **Settings > Pages > Source** e selecione **GitHub Actions**.
-2. Em **Actions > GitHub Pages**, execute **Run workflow** na branch `main`. Alterações em `simulator/` na `main` também disparam o deploy.
+2. Em **Actions > GitHub Pages**, execute **Run workflow** na branch `main`. Alterações em `simulator/`, `web/`, `firmware/` ou `docs/BANCADA.md` na `main` também disparam o deploy, que compila o firmware e publica o simulador na raiz, o gravador em `/gravar/` e o guia em `/bancada/`.
 3. Abra o simulador com o Worker de produção. [Simulador no GitHub Pages](https://caua-manuel.github.io/painel-brasileirao/?server=https://painel-brasileirao.painel-brasileirao.workers.dev)
 
 Veja o [contrato v1](docs/contract.md), a [arquitetura](ARCHITECTURE.md), o [glossário](GLOSSARY.md) e os [tickets](docs/tickets.md).

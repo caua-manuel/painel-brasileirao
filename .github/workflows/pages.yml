@@ -5,6 +5,11 @@ on:
     branches: [main]
     paths:
       - simulator/**
+      - web/**
+      - firmware/**
+      - docs/BANCADA.md
+      - scripts/build-firmware.sh
+      - scripts/firmware-site.mjs
       - .github/workflows/pages.yml
   workflow_dispatch:
 
@@ -28,9 +33,31 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v6
+        with:
+          path: ~/.platformio
+          key: pio-${{ runner.os }}-${{ hashFiles('firmware/platformio.ini') }}
+      - run: pip install platformio==6.2.0
+      # Simulador na raiz, gravador web em /gravar/ e guia da bancada em /bancada/.
+      - name: Montar o site
+        env:
+          FIRMWARE_BUILD: ${{ github.sha }}
+        run: |
+          export FIRMWARE_BUILD="${FIRMWARE_BUILD::7}"
+          mkdir -p _site/gravar _site/bancada
+          cp -r simulator/. _site/
+          cp web/gravar/index.html _site/gravar/
+          cp web/bancada/index.html docs/BANCADA.md _site/bancada/
+          bash scripts/build-firmware.sh _site/gravar/firmware
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: simulator/
+          path: _site/
       - id: deployment
         uses: actions/deploy-pages@v5
