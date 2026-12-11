@@ -172,19 +172,19 @@ Teste de queda: desligue o roteador por **3 minutos**. O painel deve continuar m
 Serve para ver todas as telas sem esperar um jogo de verdade. Quem tem a senha de administrador liga e desliga; o painel não precisa ser regravado.
 
 1. Abra o [controle](https://caua-manuel.github.io/painel-brasileirao/controle.html), informe o endereço do servidor (`https://painel-brasileirao.painel-brasileirao.workers.dev`), clique em carregar, marque **Usar jogo simulado** e salve com a senha.
-2. Em até 1–2 minutos (o servidor leva até 1 minuto para espalhar a mudança e o painel consulta a cada 20 s) o painel entra no jogo simulado **BOT × BAH**, que se repete a cada **2 minutos**:
+2. O painel entra no jogo simulado **BOT × BAH** na consulta seguinte (até 20 s; se o servidor ainda não espalhou a mudança, até 1 minuto). A partir daí ele consulta o servidor **a cada 5 s** e o jogo se repete a cada **100 s** (demonstração rápida):
 
 | Segundos do ciclo | O que aparece |
 |---|---|
-| 0–10 | **Hoje** (jogo das 21:00) e a **tabela rolando** |
-| 10–55 | **Ao vivo**, 1º tempo, com o minuto andando |
-| 20, 68 e 82 | **GOL!** piscando por 3 s (BOT, BAH, BOT) |
-| 55–60 | **INTERVALO** |
-| 60–105 | **Ao vivo**, 2º tempo |
-| 105–120 | **Fim**: **resultados** com o placar final e a tabela |
+| 0–14 | **Hoje** (jogo das 21:00) e a **tabela rolando** |
+| 14–44 | **Ao vivo**, 1º tempo, com o minuto andando |
+| 22, 58 e 74 | **GOL!** piscando (BOT, BAH, BOT); cada gol fica 8 s no servidor, e o painel pisca 3 s |
+| 44–50 | **INTERVALO** |
+| 50–84 | **Ao vivo**, 2º tempo |
+| 84–100 | **Fim**: **resultados** com o placar final (2 × 1) e a tabela |
 
-3. Como o painel pergunta ao servidor a cada 20 s, ele pega "fotos" do ciclo: o gol (3 s) e o intervalo (5 s) só aparecem quando a consulta cai nessa janela. **Deixe rodando 10 a 15 minutos** para ver tudo; anote o que viu.
-4. **Para desligar**, volte ao controle, desmarque **Usar jogo simulado** (e **Apagar o painel**, se tiver marcado) e salve. Em até 2 minutos o painel volta aos jogos reais. Confira em <https://painel-brasileirao.painel-brasileirao.workers.dev/saude>: o `estado` deve voltar ao do dia (por exemplo `SEM_JOGO`) e a competição deve ser `brasileirao`.
+3. Tempo esperado olhando a placa: o **primeiro gol aparece em até 1 minuto** depois que o painel entrou no simulado (no pior caso, 40 s de espera pelo gol mais até 20 s da última consulta lenta). **Em até 2 minutos** aparecem os três gols, o intervalo, o fim e as telas de hoje, resultados e tabela. Anote o que viu. Quem programa pode voltar ao ciclo antigo de 120 s com consulta a cada 20 s mandando `"simulado_rapido": false` no `POST /config`, ou escolher a consulta com `"poll_ms"` (de 5.000 a 300.000; só vale no simulado).
+4. **Para desligar**, volte ao controle, desmarque **Usar jogo simulado** (e **Apagar o painel**, se tiver marcado) e salve. Em até 1 minuto o painel volta aos jogos reais e à consulta a cada 20 s. Confira em <https://painel-brasileirao.painel-brasileirao.workers.dev/saude>: o `estado` deve voltar ao do dia (por exemplo `SEM_JOGO`) e a competição deve ser `brasileirao`.
 
 > O jogo simulado **nunca** é o padrão: se a configuração salva sumir ou estiver corrompida, o servidor volta sozinho ao modo real. Quem programa confere com `node scripts/check-deploy.mjs <url>` (falha se o simulado ou o standby estiverem ligados em produção) e com `node scripts/check-controle.mjs --demo` (liga, confere e desliga; usa a senha só do `server/.dev.vars` e nunca a imprime).
 

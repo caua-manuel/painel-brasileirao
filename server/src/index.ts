@@ -8,7 +8,7 @@ import type { PanelKV } from './kv';
 import type { World } from './mundo';
 import { createFootballData, type FootballData, type QueryResult } from './provedores/footballData';
 import { createApiFootball } from './provedores/apiFootball';
-import { simulate, type SimulatedMatch } from './simulado';
+import { FAST_POLL_MS, simulate, type SimulatedMatch } from './simulado';
 import { localDateTime } from './tempo';
 import type { Resolution } from './types';
 
@@ -19,8 +19,20 @@ const cors = {
 };
 const noStore = { ...cors, 'Cache-Control': 'no-store' };
 
+/** O ciclo rápido só vale com config.simulado=true; simulado_rapido ausente conta como ligado. */
+export function fastDemo(config: Config): boolean {
+  return config.simulado && config.simulado_rapido !== false;
+}
+
+/** Segundos até a próxima consulta. Fora do modo simulado é sempre 20, como no contrato. */
+export function pollSeconds(config: Config, simulated: boolean): number {
+  if (!simulated) return 20;
+  const pollMs = config.poll_ms ?? (fastDemo(config) ? FAST_POLL_MS : 20_000);
+  return Math.ceil(pollMs / 1000);
+}
+
 export function selectMatch(now: Date, config: Config, loadRealMatch?: (now: Date) => SimulatedMatch): SimulatedMatch {
-  return config.simulado || !loadRealMatch ? simulate(now, config.competicao) : loadRealMatch(now);
+  return config.simulado || !loadRealMatch ? simulate(now, config.competicao, fastDemo(config)) : loadRealMatch(now);
 }
 
 interface Env extends QuotaEnv {
@@ -129,7 +141,7 @@ export function createWorker(requestProvider: typeof fetch = fetch) {
       const [world, quota] = kv ? await Promise.all([
         worldFromCache(kv, now, config.competicao), createQuota(kv, env, () => now).usedToday('api-football'),
       ]) : [undefined, 0];
-      const mode = env.MODO_SIMULADO === '1' || config.simulado ? simulate(now, config.competicao).mode : world?.mode ?? 'sem_jogo';
+      const mode = env.MODO_SIMULADO === '1' || config.simulado ? simulate(now, config.competicao, fastDemo(config)).mode : world?.mode ?? 'sem_jogo';
       return Response.json({
         versao: 1, competicao: competition.id, estado: mode.toUpperCase(),
         idade_ultimo_dado_s: world?.dataAt === undefined ? null : Math.max(0, Math.floor((now.getTime() - world.dataAt) / 1000)),
@@ -149,17 +161,19 @@ export function createWorker(requestProvider: typeof fetch = fetch) {
     const now = new Date();
     const config = await readConfig(env.PANEL_KV);
     let world: World | SimulatedMatch;
-    if (env.MODO_SIMULADO === '1' || config.simulado) {
+    let simulated = env.MODO_SIMULADO === '1' || config.simulado;
+    if (simulated) {
       world = selectMatch(now, config);
     } else if (env.PANEL_KV) {
       world = await worldFromCache(env.PANEL_KV, now, config.competicao);
     } else {
       const provider = footballSource(env, config.competicao);
-      world = provider ? await provider.load(now) : selectMatch(now, config);
+      if (provider) world = await provider.load(now);
+      else { world = selectMatch(now, config); simulated = true; }
     }
-    return Response.json(compose(world, resolution, now, config), {
-      headers: noStore,
-    });
+    const list = compose(world, resolution, now, config);
+    list.proxima_consulta_s = pollSeconds(config, simulated);
+    return Response.json(list, { headers: noStore });
   }
 
   async function scheduled(event: { scheduledTime: number }, env: Env): Promise<void> {
