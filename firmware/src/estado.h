@@ -30,8 +30,17 @@ struct Stats {
 };
 extern Stats stats;
 
+// Normal: a rede preenche a lista livre e o laço troca de lista quando pode (sem gol em andamento).
+// Lista única (variante leve): a rede baixa o corpo para raw, sem trava, e só decodifica sobre a
+// lista em uso com a trava e sem gol na tela; o laço então reinicia a rotação nessa lista.
 struct SharedLists {
+#if PANEL_SINGLE_LIST
+  panel::DrawList lists[1];
+  char raw[panel::maxPayloadBytes];
+  bool goal;
+#else
   panel::DrawList lists[2];
+#endif
   SemaphoreHandle_t lock;
   unsigned active;
   bool pending;

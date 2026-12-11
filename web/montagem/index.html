@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Montagem — Painel Brasileirão</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; font: 17px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 44rem; margin: 0 auto; padding: 1rem 1rem 4rem; }
+  h1 { font-size: 1.6rem; } h2 { font-size: 1.25rem; margin-top: 2rem; border-bottom: 1px solid #8884; padding-bottom: .2rem; }
+  h3 { font-size: 1.08rem; margin-top: 1.6rem; }
+  code { font-family: ui-monospace, Consolas, monospace; }
+  table { border-collapse: collapse; width: 100%; display: block; overflow-x: auto; font-size: .95rem; }
+  th, td { border: 1px solid #8886; padding: .35rem .5rem; text-align: left; vertical-align: top; }
+  img { display: block; width: 100%; max-width: 30rem; margin: .5rem auto; border: 1px solid #8884; border-radius: .4rem; background: #fff; }
+  blockquote { margin: 1rem 0; padding: .5rem .9rem; border-left: 4px solid #c99a1d; background: #c99a1d1f; }
+  li input[type=checkbox] { transform: scale(1.3); margin-right: .5rem; }
+  .topo { font-size: .9rem; }
+  @media print { .topo { display: none; } }
+</style>
+</head>
+<body>
+<main>
+  <p class="topo"><a href="../gravar/">Gravar a ESP32</a> · <a href="../bancada/">Guia da bancada</a> · <a href="MONTAGEM.md">texto puro</a> · para PDF use Imprimir › Salvar como PDF</p>
+  <div id="conteudo"><p>Carregando o guia de montagem…</p></div>
+</main>
+<script type="module">
+// O conteúdo vem de docs/MONTAGEM.md e docs/montagem/*.svg, copiados para esta pasta pela publicação. Uma fonte só.
+const repositorio = 'https://github.com/caua-manuel/painel-brasileirao/blob/main/';
+const alvo = document.getElementById('conteudo');
+try {
+  const resposta = await fetch('MONTAGEM.md', { cache: 'no-cache' });
+  if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+  const texto = await resposta.text();
+  try {
+    const { marked } = await import('https://cdn.jsdelivr.net/npm/marked@18.4.0/lib/marked.esm.js');
+    alvo.innerHTML = marked.parse(texto, { gfm: true });
+    // Links relativos do repositório: o guia da bancada tem página própria; o resto abre no GitHub.
+    alvo.querySelectorAll('a[href]').forEach(a => {
+      const href = a.getAttribute('href');
+      if (href === 'BANCADA.md') a.href = '../bancada/';
+      else if (href.startsWith('../')) a.href = repositorio + href.slice(3);
+      if (a.href.startsWith('http') && !a.href.startsWith(location.origin)) { a.target = '_blank'; a.rel = 'noopener'; }
+    });
+    alvo.querySelectorAll('li input[type=checkbox]').forEach((caixa, i) => {
+      const chave = `montagem-check-${i}`;
+      caixa.disabled = false;
+      caixa.checked = localStorage.getItem(chave) === '1' || caixa.checked;
+      caixa.addEventListener('change', () => localStorage.setItem(chave, caixa.checked ? '1' : '0'));
+    });
+  } catch {
+    const pre = document.createElement('pre');
+    pre.textContent = texto;
+    alvo.replaceChildren(pre);
+  }
+} catch (erro) {
+  alvo.textContent = `Não foi possível carregar o guia (${erro.message}).`;
+}
+</script>
+</body>
+</html>

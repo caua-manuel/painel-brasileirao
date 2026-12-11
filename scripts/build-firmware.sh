@@ -28,7 +28,16 @@ version="$base+$FIRMWARE_BUILD"
 envs=$(node "$root/scripts/firmware-site.mjs" envs)
 for env in $envs; do
   echo "== Compilando $env ($version)"
-  "$pio" run --project-dir "$root/firmware" -e "$env"
+  log=$(mktemp)
+  "$pio" run --project-dir "$root/firmware" -e "$env" | tee "$log"
+  # RAM estática medida pelo PlatformIO ("RAM: ... (used N bytes ..."), publicada no presets.json.
+  ram=$(sed -n 's/^RAM:.*used \([0-9]*\) bytes.*/\1/p' "$log" | tail -n 1)
+  rm -f "$log"
+  if [[ -z "$ram" ]]; then
+    echo "Não achei a linha RAM do PlatformIO para $env." >&2
+    exit 1
+  fi
+  echo "$ram" > "$root/firmware/.pio/build/$env/ram.txt"
 done
 
 node "$root/scripts/firmware-site.mjs" build "$root/firmware/.pio/build" "$out" "$version"

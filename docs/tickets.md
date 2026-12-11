@@ -61,7 +61,7 @@ Cada fatia é verificável sozinha. O Codex pega qualquer ticket cujos bloqueios
 ## 09 — Medição de memória do ESP32 (hardware)
 **O que entrega:** programa de teste com 1 painel: HTTPS ao servidor + DMA da matriz; relatório de heap livre.
 **Bloqueado por:** nenhum (precisa do painel físico).
-**Estado:** pronto para bancada (07/12/2026). O firmware publicado em `/gravar/` imprime o heap após o DMA no boot e o comando `relatorio` traz heap livre, mínimo desde o boot e alerta abaixo de 30 KB. Falta a medição na placa.
+**Estado:** pronto para bancada (07/12/2026). O firmware publicado em `/gravar/` imprime o heap após o DMA no boot e o comando `relatorio` traz heap livre, mínimo desde o boot e alerta abaixo de 30 KB. Falta a medição na placa. Desde 11/12/2026 há o plano B pronto: cada preset tem a variante leve (cor de 6 bits e lista única; −18.848 B de RAM estática e −16.384 B de DMA em 128×64), e o relatório traz `memoria: variante=… cor=…bits apos_dma=…`. A decisão sobre a profundidade de cor sai do relatório da placa: se a normal ficar acima de 30 KB de heap mínimo, ela continua o padrão.
 - [ ] Relatório com heap livre em 64×32 e a projeção para 128×64
 - [ ] Decisão registrada sobre a profundidade de cor
 
@@ -111,3 +111,16 @@ Cada fatia é verificável sozinha. O Codex pega qualquer ticket cujos bloqueios
 - [x] `POST /config` exige autenticação de administrador e valida o corpo.
 - [x] O servidor grava a configuração no KV e a aplica à próxima resposta de `GET /painel`.
 - [x] A página de controle exibe e permite alterar a configuração do painel.
+
+## 16 — Bancada sem surpresas
+
+**O que entrega.** Pacote para um amigo que não programa montar, gravar, testar e diagnosticar o painel: guia de montagem com tabela de pinos gerada do `hardware.h`, variantes leves de memória publicadas, modo demonstração documentado e testado, e diagnóstico guiado no `/gravar/`.
+
+**Bloqueado por** 13 (pronto para bancada).
+
+- [x] `docs/MONTAGEM.md` e `/montagem/`: tabela HUB75 → GPIO de cada preset publicado, gerada por `scripts/montagem.mjs` e conferida na CI; diagramas SVG de ligação (gerado), encadeamento 2×2 e alimentação; fonte, fusível, bitola e capacitor (estimativas marcadas); lista de compras e erros comuns.
+- [x] Variante leve por preset (`<ambiente>_leve`) publicada pela CI, com a RAM medida no `presets.json` e o check exigindo leve < normal; `/gravar/` explica quando usar.
+- [x] Modo demonstração documentado no guia da bancada e coberto por teste de integração (liga pelo `POST /config`, ciclo completo nas duas resoluções, volta ao real); simulado e standby nunca são o padrão.
+- [x] `check-deploy.mjs` ampliado (saúde, painel nas duas resoluções, CORS, `POST /config` sem credencial, modo real) e `check-controle.mjs` (senha só do `.dev.vars`, nunca impressa).
+- [x] Diagnóstico com semáforo e ação sugerida no `/gravar/` (RSSI, heap, HTTP, brownout, WDT, taxa de quadros) e botão "Copiar relatório + diagnóstico", com testes.
+- [ ] Na placa: conferir a montagem pelos diagramas, a variante leve, o ciclo de demonstração e o diagnóstico com um relatório real.

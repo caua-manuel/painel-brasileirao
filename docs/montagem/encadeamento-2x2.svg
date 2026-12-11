@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 560" width="100%" role="img" aria-labelledby="t d" font-family="system-ui, sans-serif">
+<title id="t">Encadeamento dos 4 painéis em 2x2</title>
+<desc id="d">Visto de trás: ESP32 no IN do painel 1 (alto à esquerda), OUT do 1 no IN do 2 (alto à direita), OUT do 2 no IN do 3 (baixo à direita, girado 180 graus), OUT do 3 no IN do 4 (baixo à esquerda, girado 180 graus).</desc>
+<defs>
+  <marker id="s" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#c0392b"/></marker>
+  <marker id="f" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#555"/></marker>
+</defs>
+<rect width="360" height="560" fill="#fff"/>
+<text x="180" y="24" font-size="16" font-weight="700" text-anchor="middle">Visto de TRÁS (lado dos cabos)</text>
+<text x="180" y="43" font-size="12" fill="#555" text-anchor="middle">Seta vermelha = cabo flat HUB75 · seta cinza = seta impressa no painel</text>
+
+<!-- ESP32 -->
+<rect x="8" y="62" width="74" height="40" rx="6" fill="#1f2a36"/>
+<text x="45" y="87" fill="#fff" font-size="14" font-weight="700" text-anchor="middle">ESP32</text>
+<path d="M45 102 V128 H40" fill="none" stroke="#c0392b" stroke-width="4" marker-end="url(#s)"/>
+
+<!-- Painel 1: alto à esquerda, dados para a direita -->
+<rect x="20" y="130" width="155" height="105" rx="6" fill="#eef3f8" stroke="#1f2a36" stroke-width="2"/>
+<text x="97" y="185" font-size="40" font-weight="800" text-anchor="middle" fill="#1f2a36">1</text>
+<text x="30" y="152" font-size="13" font-weight="700" fill="#c0392b">IN</text>
+<text x="165" y="152" font-size="13" font-weight="700" text-anchor="end">OUT</text>
+<path d="M62 215 H132" stroke="#555" stroke-width="2.5" marker-end="url(#f)"/>
+<text x="97" y="230" font-size="11" text-anchor="middle" fill="#555">em pé</text>
+
+<!-- Painel 2: alto à direita, dados para a direita -->
+<rect x="185" y="130" width="155" height="105" rx="6" fill="#eef3f8" stroke="#1f2a36" stroke-width="2"/>
+<text x="262" y="185" font-size="40" font-weight="800" text-anchor="middle" fill="#1f2a36">2</text>
+<text x="195" y="152" font-size="13" font-weight="700" fill="#c0392b">IN</text>
+<text x="330" y="152" font-size="13" font-weight="700" text-anchor="end">OUT</text>
+<path d="M227 215 H297" stroke="#555" stroke-width="2.5" marker-end="url(#f)"/>
+<text x="262" y="230" font-size="11" text-anchor="middle" fill="#555">em pé</text>
+
+<!-- Painel 3: baixo à direita, girado 180°, dados para a esquerda -->
+<rect x="185" y="275" width="155" height="105" rx="6" fill="#f8efe9" stroke="#1f2a36" stroke-width="2"/>
+<text x="262" y="335" font-size="40" font-weight="800" text-anchor="middle" fill="#1f2a36">3</text>
+<text x="330" y="297" font-size="13" font-weight="700" text-anchor="end" fill="#c0392b">IN</text>
+<text x="195" y="297" font-size="13" font-weight="700">OUT</text>
+<path d="M297 360 H227" stroke="#555" stroke-width="2.5" marker-end="url(#f)"/>
+<text x="262" y="375" font-size="11" text-anchor="middle" fill="#555">girado 180°</text>
+
+<!-- Painel 4: baixo à esquerda, girado 180°, dados para a esquerda -->
+<rect x="20" y="275" width="155" height="105" rx="6" fill="#f8efe9" stroke="#1f2a36" stroke-width="2"/>
+<text x="97" y="335" font-size="40" font-weight="800" text-anchor="middle" fill="#1f2a36">4</text>
+<text x="165" y="297" font-size="13" font-weight="700" text-anchor="end" fill="#c0392b">IN</text>
+<text x="30" y="297" font-size="13" font-weight="700">OUT</text>
+<path d="M132 360 H62" stroke="#555" stroke-width="2.5" marker-end="url(#f)"/>
+<text x="97" y="375" font-size="11" text-anchor="middle" fill="#555">girado 180°</text>
+
+<!-- Cabos flat -->
+<path d="M160 142 C176 142 176 142 196 142" fill="none" stroke="#c0392b" stroke-width="4" marker-end="url(#s)"/>
+<path d="M332 160 C352 200 352 250 332 288" fill="none" stroke="#c0392b" stroke-width="4" marker-end="url(#s)"/>
+<path d="M200 288 C182 288 176 288 164 288" fill="none" stroke="#c0392b" stroke-width="4" marker-end="url(#s)"/>
+<text x="33" y="268" font-size="11.5" fill="#555">OUT do 4 fica livre</text>
+
+<!-- Vista de frente -->
+<text x="180" y="418" font-size="15" font-weight="700" text-anchor="middle">Visto de FRENTE (como a imagem aparece)</text>
+<rect x="105" y="430" width="75" height="44" fill="#eef3f8" stroke="#1f2a36"/>
+<rect x="180" y="430" width="75" height="44" fill="#eef3f8" stroke="#1f2a36"/>
+<rect x="105" y="474" width="75" height="44" fill="#f8efe9" stroke="#1f2a36"/>
+<rect x="180" y="474" width="75" height="44" fill="#f8efe9" stroke="#1f2a36"/>
+<text x="142" y="459" font-size="20" font-weight="800" text-anchor="middle">2</text>
+<text x="217" y="459" font-size="20" font-weight="800" text-anchor="middle">1</text>
+<text x="142" y="503" font-size="20" font-weight="800" text-anchor="middle">3</text>
+<text x="217" y="503" font-size="20" font-weight="800" text-anchor="middle">4</text>
+<text x="180" y="542" font-size="12" text-anchor="middle" fill="#555">Ordem do firmware: CHAIN_TOP_RIGHT_DOWN (serpentina).</text>
+</svg>

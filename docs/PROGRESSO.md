@@ -96,3 +96,38 @@ Ordem dos módulos, cores, varredura e chip reais; heap livre com TLS e DMA ativ
 - PR #8 mesclado em `118235a` depois da CI verde: 19 testes nativos, cinco presets compilados com binário completo, 159 testes do servidor, typecheck e varredura de segredos.
 - O workflow do Pages publicou o simulador, o gravador e o guia. Os endereços [/gravar/](https://caua-manuel.github.io/painel-brasileirao/gravar/), [/bancada/](https://caua-manuel.github.io/painel-brasileirao/bancada/), a raiz, o `presets.json`, os cinco manifestos e os cinco binários responderam HTTP 200. O `firmware-site.mjs check` validou a cópia baixada do Pages (versão `1.1.0+118235a`).
 - Não foi feito: gravação real pelo navegador e teste do portal cativo, que dependem da placa. A tag `brasileirao-v1`, os snapshots de ouro, o Worker e o KV não foram alterados.
+
+## Bancada sem surpresas (11/12/2026)
+
+Objetivo: o amigo que não programa monta, grava, testa e diagnostica o painel sozinho. Sessão autônoma; as decisões abaixo foram tomadas sem consulta.
+
+### Decisões
+
+- **Montagem com uma fonte só.** `scripts/montagem.mjs` lê `firmware/include/hardware.h`, `firmware/platformio.ini` e a lista de presets publicados e gera a tabela HUB75 → GPIO de [MONTAGEM.md](MONTAGEM.md) (entre marcadores) e o diagrama `docs/montagem/ligacao-esp32.svg`. A CI roda `montagem.mjs check` e falha se algum dos dois divergir. Uma tabela com uma coluna por pinagem (padrão, adaptador, Trinity) cobre os cinco modelos publicados, que só usam essas três pinagens; a variante leve tem de usar a mesma pinagem da normal (o gerador confere). A tabela manual do `firmware/README.md` foi trocada por um link.
+- **Diagramas** em SVG de 360 px de largura (legíveis no celular): (a) gerado; (b) encadeamento visto de trás e de frente, seguindo `CHAIN_TOP_RIGHT_DOWN` do `hardware.h` (fileira de baixo girada 180°); (c) alimentação com fusível, capacitor por painel, GND comum e o fio VIN "solte para gravar". A `/montagem/` renderiza o próprio MONTAGEM.md, como a `/bancada/`.
+- **Energia, tudo marcado como estimativa:** ~4 A por painel P3 64×32 todo branco a 100%; 4 painéis: típico ≈ 1,2 / 1,7 / 2,4 A e pico teórico ≈ 4,8 / 8 / 12,8 A a 30 / 50 / 80% (80% é o teto do firmware). Recomendação: fonte 5 V 10 A, fusível de 10 A no positivo, 1,5 mm² até a distribuição, 1000 µF 16 V por painel. Dois lados de energia: escolher entre VIN pela fonte (soltar o VIN para gravar) ou USB permanente sem VIN, sempre com GND comum. O checklist da bancada passou de "fonte de 4 A" para 10 A.
+- **Variante leve = cor de 6 bits + lista única.** A biblioteca 3.1.0 não compila com 5 bits (sem tabela CIE de 5 bits; `lumConvTab_12bit` indefinido) e, com 4 bits, o fundo `#0B2A18` das barras some (G=42 → 0). 6 bits tem tabela nativa. O buffer duplo do DMA já estava desligado nas duas variantes, então "sem buffer duplo" foi aplicado ao outro buffer duplo do firmware, o das listas de desenho (2 × 27 KB): na leve, a rede baixa o corpo para 8 KB brutos e decodifica sobre a lista única com a trava e sem gol na tela. Contrato, servidor e telas não mudam. `static_assert` em `config.h` impede combinações parciais. Tamanho da pilha da tarefa de rede (8 KB, TLS) e o limite de 8 KB da resposta (contrato) ficaram como estavam.
+- **Relatório:** linha nova `memoria: variante=… cor=…bits listas=… apos_dma=…` (heap logo após o DMA) e `variante=… cor=…bits` na linha de partida. Versão do firmware 1.2.0.
+- **Diagnóstico** em `web/gravar/diagnostico.mjs`, sem dependências, testado com `node --test`: reset por brownout → erro com ação "fonte, GND, brilho" (e leve se persistir); WDT/panic → leve; heap mínimo < 30 KB → erro e leve (se já for a leve, mandar o relatório); 30–40 KB → atenção; RSSI < −70 atenção, < −80 erro; HTTP 0, 401/403/404, 5xx e dados com mais de 120 s; laço < 8/s erro, < 15/s ou desenho > 200 ms atenção (os "quadros" só contam quando a tela muda, por isso o laço é a medida). Modo de teste e portal não acusam servidor. O texto copiado traz o diagnóstico e o relatório bruto.
+- **Demonstração:** o jogo simulado tem ciclo de 120 s e gol de 3 s, e o firmware consulta a cada 20 s (`proxima_consulta_s`). Mudar esse valor no simulado mexeria no contrato e nos snapshots de ouro, então ficou como está; o guia pede 10–15 minutos de observação para pegar gol e intervalo.
+- **Produção em modo real:** `/saude` em 11/12 mostrou `competicao=brasileirao`, `estado=SEM_JOGO`, e `/painel` com `simulado=false` e `standby=false`. Nada foi alterado no Worker nem no KV. Teste novo garante `DEFAULT_CONFIG` real, `MODO_SIMULADO = "0"` no `wrangler.toml` e volta ao real com KV vazio ou corrompido. O `check-deploy.mjs` agora falha se a produção estiver com simulado ou standby.
+- **`check-controle.mjs`:** lê `PAINEL_ADMIN_TOKEN` só do `server/.dev.vars` e nunca o imprime (nem em erros). Neste computador o `.dev.vars` não tem essa variável, então rodaram só os testes sem credencial. O modo `--demo` (liga, confere `/saude` e `/painel`, e no `finally` sempre volta ao real) fica para quem tem a senha.
+
+### RAM por variante (ESP32, PlatformIO, versão 1.2.0)
+
+| Variante | RAM estática (medida no `pio run`) | Framebuffer DMA 128×64 (calculado) | Framebuffer DMA 64×32 (calculado) |
+|---|---|---|---|
+| Normal (8 bits, 2 listas) | 113.168 B | 65.536 B | 16.384 B |
+| Leve (6 bits, 1 lista) | 94.320 B (−18.848 B) | 49.152 B (−16.384 B) | 12.288 B (−4.096 B) |
+
+Os cinco presets têm a mesma RAM estática em cada variante. O DMA é heap alocado em `display.begin()`, por isso não aparece no `pio run`; os valores saem da fórmula da biblioteca 3.1.0 (16 linhas × pixels da cadeia × bits × 2 B) e a placa confirma pelo `apos_dma` do relatório. Os descritores de DMA (~3 KB) mudam pouco. Na leve, a taxa de atualização calculada sobe de 84 Hz (8 bits, `lsbMsbTransitionBit` 3) para 93 Hz (6 bits, 1).
+
+### Verificação local
+
+- `pio test -e native`: 19 testes. `pio run` nos 10 ambientes (5 presets × normal/leve) e `firmware-site.mjs check`: 10 manifestos válidos, leve < normal em todos.
+- Servidor: typecheck e 163 testes (4 novos do modo demonstração). Scripts: 18 testes (`node --test "scripts/test/*.test.mjs"`), `montagem.mjs check` e varredura de segredos.
+- Produção (só leitura): `check-deploy.mjs` passou em todos os itens; `check-controle.mjs` passou nos testes sem credencial (401 sem senha, 401 com senha errada, 401 antes de ler o corpo, 400 na resolução inválida, 204 no preflight).
+
+### Ainda só a placa valida
+
+Heap mínimo real das duas variantes com TLS e DMA; se a cor de 6 bits é indistinguível no painel; a lista única sem tremidas na troca de tela; consumo real da fonte (os números acima são estimativas); ordem e rotação dos painéis no 2×2; o ciclo do modo demonstração no painel (gol piscando, intervalo, fim); o diagnóstico com um relatório real; o portal cativo em Android e iPhone.

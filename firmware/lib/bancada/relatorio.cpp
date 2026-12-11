@@ -22,6 +22,7 @@ size_t formatReport(const Report& r, char* output, size_t size) {
     "listas: recebidas=%lu telas=%lu\n"
     "desenho: laco=%lu.%lu/s quadros=%lu.%lu/s mais_lento=%lu ms\n"
     "brilho: %u%% (teto %u%%)\n"
+    "memoria: variante=%s cor=%dbits listas=%d apos_dma=%lu\n"
     "=== FIM ===\n",
     r.version, r.build,
     r.preset, r.width, r.height, r.driver, r.clockMhz,
@@ -35,7 +36,9 @@ size_t formatReport(const Report& r, char* output, size_t size) {
     static_cast<unsigned long>(r.loopsPerSecondX10 / 10), static_cast<unsigned long>(r.loopsPerSecondX10 % 10),
     static_cast<unsigned long>(r.drawsPerSecondX10 / 10), static_cast<unsigned long>(r.drawsPerSecondX10 % 10),
     static_cast<unsigned long>(r.slowestDrawMs),
-    unsigned(r.brightnessPercent), unsigned(r.brightnessMax));
+    unsigned(r.brightnessPercent), unsigned(r.brightnessMax),
+    r.variant ? r.variant : "normal", r.colorBits, r.singleList ? 1 : 2,
+    static_cast<unsigned long>(r.heapAfterDma));
   if (written < 0) {
     output[0] = '\0';
     return 0;
