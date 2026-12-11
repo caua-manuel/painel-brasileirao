@@ -6,7 +6,8 @@
 <title>Gravar o Painel Brasileirão na ESP32</title>
 <script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module"></script>
 <style>
-  :root { color-scheme: dark; --verde: #1f9d4c; --fundo: #101214; --cartao: #1a1d21; --borda: #333a40; --texto: #e9ecef; --apagado: #aab2bb; }
+  :root { color-scheme: dark; --verde: #1f9d4c; --fundo: #101214; --cartao: #1a1d21; --borda: #333a40; --texto: #e9ecef; --apagado: #aab2bb;
+          --ok: #2fbf62; --atencao: #e0b020; --erro: #e5484d; }
   body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--fundo); color: var(--texto); }
   main { max-width: 46rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
   h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
@@ -29,12 +30,23 @@
            border-radius: .45rem; padding: .6rem; font: 13px/1.35 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow: auto; }
   .linha { display: flex; flex-wrap: wrap; gap: .5rem; margin: .7rem 0; }
   .versao { color: var(--apagado); font-size: .9rem; }
+  .regra { border-left: 4px solid var(--atencao); padding: .4rem .8rem; margin: .8rem 0 0; background: #241f10; border-radius: .3rem; }
+  #diagnostico[hidden] { display: none; }
+  .geral { font-weight: 700; font-size: 1.1rem; margin: 0 0 .6rem; }
+  .itens { list-style: none; padding: 0; margin: 0; }
+  .itens li { display: flex; gap: .6rem; padding: .5rem 0; border-top: 1px solid var(--borda); }
+  .luz { flex: none; width: 1rem; height: 1rem; border-radius: 50%; margin-top: .25rem; }
+  .ok .luz { background: var(--ok); } .info .luz { background: #4aa3ff; }
+  .atencao .luz { background: var(--atencao); } .erro .luz { background: var(--erro); }
+  .itens small { display: block; color: var(--apagado); }
+  .itens .acao { color: var(--texto); }
 </style>
 </head>
 <body>
 <main>
   <h1>Gravar o Painel Brasileirão</h1>
-  <p class="sub">Grava o programa na ESP32 direto pelo navegador. Não precisa instalar nada além do driver USB, se o computador pedir.</p>
+  <p class="sub">Grava o programa na ESP32 direto pelo navegador. Não precisa instalar nada além do driver USB, se o computador pedir.
+    Antes de ligar os fios, veja a <a href="../montagem/">montagem</a>.</p>
 
   <div class="cartao">
     <ol>
@@ -57,6 +69,17 @@
   <h2>1. Escolha o modelo</h2>
   <div class="cartao" id="presets"><p>Carregando os modelos…</p></div>
 
+  <h2>2. Escolha a variante</h2>
+  <div class="cartao" id="variantes">
+    <label class="preset"><input type="radio" name="variante" value="normal" checked>
+      <span><b>Normal (comece por esta)</b><small>Cores completas (8 bits por cor) e troca de tela sem nenhum piscar.</small></span></label>
+    <label class="preset"><input type="radio" name="variante" value="leve">
+      <span><b>Leve (plano B de memória)</b><small>Mesmas telas e mesmo servidor, gastando menos memória: cores com 6 bits (diferença quase invisível) e uma lista de telas só. <span id="economia"></span></small></span></label>
+    <p class="regra"><b>Quando usar a leve:</b> se o relatório (passo 4) mostrar <b>heap mínimo menor que 30 KB</b> ou <b>reinícios</b>
+      (reset por <code>watchdog</code>/WDT ou <code>queda_de_tensao</code>/brownout), grave a variante leve do mesmo modelo.
+      O diagnóstico abaixo avisa quando for o caso. Brownout é quase sempre a fonte: confira a <a href="../montagem/">montagem</a> antes.</p>
+  </div>
+
   <div class="instalar">
     <esp-web-install-button id="instalar">
       <button slot="activate">Instalar</button>
@@ -66,19 +89,20 @@
   </div>
   <p class="versao" id="versao"></p>
 
-  <h2>2. Configure o Wi-Fi pelo celular</h2>
+  <h2>3. Configure o Wi-Fi pelo celular</h2>
   <div class="cartao">
     <ol>
       <li>Depois de gravar, o painel mostra <code>CONECTE NO WI-FI PAINEL-SETUP</code>.</li>
       <li>No celular, entre na rede Wi-Fi <b>Painel-Setup</b> (sem senha). A página de configuração abre sozinha; se não abrir, acesse <code>http://192.168.4.1</code>.</li>
-      <li>Escolha a sua rede, digite a senha e toque em <b>Salvar e reiniciar</b>.</li>
+      <li>Escolha a sua rede (2,4 GHz), digite a senha e toque em <b>Salvar e reiniciar</b>.</li>
       <li>Para trocar de rede depois: segure o botão <b>BOOT</b> da placa por 5 segundos.</li>
     </ol>
   </div>
 
-  <h2>3. Relatório e modo de teste (pelo cabo USB)</h2>
+  <h2>4. Relatório, diagnóstico e modo de teste (pelo cabo USB)</h2>
   <div class="cartao">
-    <p>Feche a janela de instalação antes. Clique em <b>Conectar</b> e escolha a mesma porta. A placa pode reiniciar ao conectar.</p>
+    <p>Feche a janela de instalação antes. Clique em <b>Conectar</b> e escolha a mesma porta. A placa pode reiniciar ao conectar.
+      Depois clique em <b>Pedir relatório</b>: a página lê o texto e mostra o diagnóstico logo abaixo.</p>
     <div class="linha">
       <button id="conectar">Conectar</button>
       <button class="secundario" data-cmd="relatorio" disabled>Pedir relatório</button>
@@ -91,16 +115,42 @@
     <p class="sub" id="serial-info"></p>
   </div>
 
-  <p style="margin-top:2rem">Roteiro completo da bancada, com checklist: <a href="../bancada/">abrir o guia</a>. · <a href="../">Simulador do painel</a></p>
+  <div class="cartao" id="diagnostico" hidden style="margin-top:1rem">
+    <p class="geral" id="diag-geral"></p>
+    <ul class="itens" id="diag-itens"></ul>
+    <div class="linha"><button id="copiar-diag">Copiar relatório + diagnóstico</button></div>
+    <p class="sub">Cole o texto copiado na conversa: ele já traz o diagnóstico e o relatório completo.</p>
+  </div>
+
+  <p style="margin-top:2rem"><a href="../montagem/">Montagem (fios, fonte e encadeamento)</a> · <a href="../bancada/">Guia da bancada, com checklist</a> · <a href="../">Simulador do painel</a></p>
 </main>
 
 <script type="module">
+import { diagnose, formatDiagnosis } from './diagnostico.mjs';
+
 const lista = document.getElementById('presets');
 const botao = document.getElementById('instalar');
+let presetAtual = null;
 
-function escolher(preset) {
-  botao.setAttribute('manifest', `firmware/${preset.manifest}`);
-  localStorage.setItem('painel-preset', preset.id);
+const variante = () => document.querySelector('input[name=variante]:checked').value;
+const kb = (bytes) => `${(bytes / 1024).toFixed(1).replace('.', ',')} KB`;
+
+function aplicar() {
+  if (!presetAtual) return;
+  const alvo = variante() === 'leve' && presetAtual.leve ? presetAtual.leve : presetAtual;
+  botao.setAttribute('manifest', `firmware/${alvo.manifest}`);
+  localStorage.setItem('painel-preset', presetAtual.id);
+  localStorage.setItem('painel-variante', variante());
+  const economia = document.getElementById('economia');
+  const [normal, leve] = [presetAtual.ram_estatica, presetAtual.leve?.ram_estatica];
+  economia.textContent = normal && leve
+    ? `Neste modelo: ${kb(normal - leve)} a menos de RAM fixa, mais a memória da tela (DMA), que cai cerca de 25%.`
+    : '';
+}
+
+for (const radio of document.querySelectorAll('input[name=variante]')) {
+  if (radio.value === localStorage.getItem('painel-variante')) radio.checked = true;
+  radio.addEventListener('change', aplicar);
 }
 
 try {
@@ -117,7 +167,7 @@ try {
     radio.name = 'preset';
     radio.value = preset.id;
     radio.checked = preset === inicial;
-    radio.addEventListener('change', () => escolher(preset));
+    radio.addEventListener('change', () => { presetAtual = preset; aplicar(); });
     const texto = document.createElement('span');
     const nome = document.createElement('b');
     nome.textContent = preset.name;
@@ -127,7 +177,8 @@ try {
     rotulo.append(radio, texto);
     return rotulo;
   }));
-  escolher(inicial);
+  presetAtual = inicial;
+  aplicar();
   document.getElementById('versao').textContent = `Versão do firmware: ${version}`;
 } catch (erro) {
   lista.textContent = `Não foi possível carregar os modelos (${erro.message}). Recarregue a página.`;
@@ -139,11 +190,55 @@ const info = document.getElementById('serial-info');
 const comandos = [...document.querySelectorAll('[data-cmd]')];
 let porta = null;
 let escritor = null;
+let relatoriosVistos = 0;
+let ultimoDiagnostico = null;
+
+const contarRelatorios = (texto) => texto.split('=== FIM ===').length - 1;
+
+function mostrarDiagnostico() {
+  const resultado = diagnose(saida.textContent);
+  ultimoDiagnostico = resultado;
+  const nomes = { ok: 'OK', info: 'OK', atencao: 'Atenção', erro: 'Erro' };
+  document.getElementById('diag-geral').textContent = `${nomes[resultado.geral]}: ${resultado.titulo}`
+    + (resultado.sugereLeve ? ' — sugestão: gravar a variante leve.' : '');
+  document.getElementById('diag-itens').replaceChildren(...resultado.itens.map(item => {
+    const li = document.createElement('li');
+    li.className = item.nivel;
+    const luz = document.createElement('span');
+    luz.className = 'luz';
+    luz.setAttribute('role', 'img');
+    luz.setAttribute('aria-label', nomes[item.nivel]);
+    const texto = document.createElement('span');
+    const titulo = document.createElement('b');
+    titulo.textContent = item.titulo;
+    texto.append(titulo);
+    if (item.detalhe) {
+      const detalhe = document.createElement('small');
+      detalhe.textContent = item.detalhe;
+      texto.append(detalhe);
+    }
+    if (item.acao) {
+      const acao = document.createElement('small');
+      acao.className = 'acao';
+      acao.textContent = `O que fazer: ${item.acao}`;
+      texto.append(acao);
+    }
+    li.append(luz, texto);
+    return li;
+  }));
+  document.getElementById('diagnostico').hidden = false;
+}
 
 function mostrar(texto) {
   saida.textContent += texto;
   if (saida.textContent.length > 60000) saida.textContent = saida.textContent.slice(-40000);
   saida.scrollTop = saida.scrollHeight;
+  // Um relatório novo terminou de chegar: interpreta na hora.
+  const total = contarRelatorios(saida.textContent);
+  if (total !== relatoriosVistos) {
+    relatoriosVistos = total;
+    if (total > 0) mostrarDiagnostico();
+  }
 }
 
 async function ler() {
@@ -177,7 +272,7 @@ document.getElementById('conectar').addEventListener('click', async () => {
     codificador.readable.pipeTo(porta.writable).catch(() => {});
     escritor = codificador.writable.getWriter();
     comandos.forEach(b => (b.disabled = false));
-    info.textContent = 'Conectado a 115200. Clique em "Pedir relatório" e depois em "Copiar tudo".';
+    info.textContent = 'Conectado a 115200. Clique em "Pedir relatório" para ver o diagnóstico.';
     ler();
   } catch (erro) {
     info.textContent = `Não foi possível conectar: ${erro.message}`;
@@ -192,14 +287,20 @@ for (const b of comandos) {
   });
 }
 
-document.getElementById('copiar').addEventListener('click', async () => {
+async function copiar(texto, mensagem) {
   try {
-    await navigator.clipboard.writeText(saida.textContent);
-    info.textContent = 'Texto copiado. Cole na conversa.';
+    await navigator.clipboard.writeText(texto);
+    info.textContent = mensagem;
   } catch {
     getSelection().selectAllChildren(saida);
     info.textContent = 'Selecionei o texto: use Ctrl+C para copiar.';
   }
+}
+
+document.getElementById('copiar').addEventListener('click', () => copiar(saida.textContent, 'Texto copiado. Cole na conversa.'));
+document.getElementById('copiar-diag').addEventListener('click', () => {
+  const resultado = ultimoDiagnostico ?? diagnose(saida.textContent);
+  copiar(formatDiagnosis(resultado), 'Relatório e diagnóstico copiados. Cole na conversa.');
 });
 </script>
 </body>

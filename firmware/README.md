@@ -22,13 +22,9 @@ Pinos, geometria e parâmetros do HUB75 ficam só em [include/hardware.h](includ
 | `adaptador` | `adaptador` | Placa [esp32-hub75-driver](https://github.com/rorosaurus/esp32-hub75-driver) para ESP32-DEVKIT-V1, pinagem `ESP32_FORUM_PINOUT` da [SmartMatrix](https://github.com/pixelmatix/SmartMatrix/blob/master/src/MatrixHardware_ESP32_V0.h) |
 | `trinity` | `trinity` | [ESP32 Trinity](https://github.com/witnessmenow/ESP32-Trinity): pinagem padrão com E no GPIO 18 |
 
-| Sinal | padrão / trinity | adaptador |
-|---|---|---|
-| R1 G1 B1 | 25 26 27 | 2 15 4 |
-| R2 G2 B2 | 14 12 13 | 16 27 17 |
-| A B C D | 23 19 5 17 | 5 18 19 21 |
-| E | -1 / 18 (trinity) | -1 (a placa liga o 12; módulos de 32 linhas não usam E) |
-| LAT OE CLK | 4 15 16 | 26 25 22 |
+Cada ambiente acima tem uma variante `<ambiente>_leve` com a mesma pinagem (veja "Variantes de memória").
+
+A tabela de pinos HUB75 → GPIO de cada preset fica no [guia de montagem](../docs/MONTAGEM.md), gerada a partir do `hardware.h` por `node scripts/montagem.mjs write`; a CI (`montagem.mjs check`) falha se ela divergir.
 
 Parâmetros por preset: tamanho do módulo, grade (`HW_ROWS`/`HW_COLS`), ordem do encadeamento (`HW_CHAIN`, serpentina `CHAIN_TOP_RIGHT_DOWN` por padrão ou normal `CHAIN_TOP_LEFT_DOWN_ZZ`), varredura (`HW_SCAN` 16 ou 8; 1/8 usa o mapeamento `FOUR_SCAN_32PX_HIGH` da biblioteca e ainda não foi validado em placa), chip (`HW_DRIVER`), clock (`HW_CLOCK_MHZ` 8, 10, 15 ou 20; a biblioteca 3.1.0 trata 10 como 8 e 15 como 16), latch blanking, fase do clock, ordem de cores (`HW_COLOR_ORDER`: RGB, RBG, GRB, GBR, BRG ou BGR), teto de brilho (`HW_BRIGHTNESS_MAX`, padrão 80%) e brilho de partida (`HW_BRIGHTNESS_BOOT`, padrão 30%).
 
@@ -69,9 +65,25 @@ Valores do `pio run` (RAM estática). O heap livre em execução, com TLS e DMA 
 | Recurso | RAM estática | Observação |
 |---|---|---|
 | Base anterior (consulta, parser, rotação) | 112.280 B | medida antes desta versão |
-| Esta versão completa | 113.160 B (+880 B) | ajustes da NVS (220 B), contadores e estado dos modos |
+| Versão 1.1.0 completa | 113.160 B (+880 B) | ajustes da NVS (220 B), contadores e estado dos modos |
+| Versão 1.2.0, variante normal | 113.168 B (+8 B) | heap após o DMA guardado para o relatório |
+| Versão 1.2.0, variante leve | 94.320 B (−18.848 B) | lista de desenho única; o DMA também encolhe (heap, ver abaixo) |
 | Portal Wi-Fi (WebServer + DNSServer) | 0 B estático | criado só no modo portal, sem TLS nem lista em uso; estimativa de poucos KB de heap, mais a pilha de 8 KB da tarefa, que substitui a da tarefa de rede |
 | Modo de teste e avisos locais | 0 B estático | até 48 comandos (~0,8 KB) na pilha do laço durante o desenho |
 | Relatório serial | 0 B estático | 900 B na pilha do laço só durante o comando |
 
 Flash: 76,6% (1.003.529 B de 1.310.720 B), +54 KB pelo portal e pela NVS.
+
+### Variantes de memória (normal e leve)
+
+Plano B para o risco de heap: cada preset é publicado também como `<ambiente>_leve` (bloco `[leve]` do `platformio.ini`). O contrato, as telas e o servidor são os mesmos.
+
+| Diferença | Normal | Leve | Economia |
+|---|---|---|---|
+| Profundidade de cor do DMA (`PIXEL_COLOR_DEPTH_BITS`) | 8 bits | 6 bits | framebuffer 128×64: 65.536 → 49.152 B de heap (−16.384 B); 64×32: 16.384 → 12.288 B (−4.096 B). Calculado pela fórmula da biblioteca 3.1.0 (linhas × pixels da cadeia × bits × 2 B) |
+| Listas de desenho (`PANEL_SINGLE_LIST`) | 2 (a rede preenche uma enquanto a outra é desenhada) | 1 + 8 KB brutos para o corpo da resposta | −18.848 B de RAM estática, medido pelo `pio run` (113.168 → 94.320 B) |
+| Buffer duplo do DMA | desligado | desligado | já não gastava nada |
+
+- **6 e não 4 ou 5 bits:** a biblioteca 3.1.0 só tem tabela CIE nativa para 4, 6, 7 e 8 bits (5 não compila), e com 4 bits o fundo `#0B2A18` das barras viraria preto (o verde 42 cai para 0). Com 8 bits a biblioteca já sobe o `lsbMsbTransitionBit` para 3 para atingir 60 Hz, então a diferença visível entre 8 e 6 bits é pequena.
+- **Lista única:** a tarefa de rede baixa o corpo inteiro para 8 KB brutos sem trava e só então decodifica sobre a lista em uso, com a trava e sem gol na tela; a decodificação parte da memória (milissegundos), então o laço perde no máximo um quadro. Se o corpo vier inválido depois de baixado, a lista é esvaziada e o painel fica apagado até a próxima resposta válida (na normal, a lista anterior continuaria). Gol em andamento: a nova lista espera o gol terminar, como na normal.
+- O boot e o relatório mostram `variante=… cor=…bits`, e o relatório traz `memoria: … apos_dma=…`, o heap livre logo após alocar o DMA. A CI publica a RAM estática medida de cada binário no `presets.json` e falha se a leve não for menor que a normal.

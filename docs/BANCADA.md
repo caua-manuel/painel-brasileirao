@@ -11,9 +11,8 @@ Versão para o celular: <https://caua-manuel.github.io/painel-brasileirao/bancad
 - **ESP32 WROOM-32** (placa "ESP32 DevKit", com dois botões: `EN` e `BOOT`) ou a placa adaptadora / ESP32 Trinity.
 - **Cabo USB de dados.** Muitos cabos só carregam: se o computador não "ver" a placa, troque o cabo.
 - **4 painéis 64×32** (P3 ou parecidos), com os cabos flat HUB75 e os cabos de energia.
-- **Fonte de 5 V**:
-  - pelo menos **4 A** para 4 painéis P3 com brilho baixo (como no primeiro teste);
-  - **10 A** se for usar brilho alto.
+- **Fonte de 5 V e 10 A** para 4 painéis P3 (dimensionamento, fusível, fios e capacitores na [montagem](MONTAGEM.md)).
+- A **lista de compras completa**, a **tabela de pinos** de cada modelo e os **diagramas** estão no [guia de montagem](MONTAGEM.md) ([versão para celular](https://caua-manuel.github.io/painel-brasileirao/montagem/)).
 - Um computador com **Chrome** ou **Edge** e um celular.
 
 **Regras de segurança da energia**
@@ -168,14 +167,40 @@ Teste de queda: desligue o roteador por **3 minutos**. O painel deve continuar m
 
 ---
 
+## Passo 4b — Modo demonstração (jogo simulado)
+
+Serve para ver todas as telas sem esperar um jogo de verdade. Quem tem a senha de administrador liga e desliga; o painel não precisa ser regravado.
+
+1. Abra o [controle](https://caua-manuel.github.io/painel-brasileirao/controle.html), informe o endereço do servidor (`https://painel-brasileirao.painel-brasileirao.workers.dev`), clique em carregar, marque **Usar jogo simulado** e salve com a senha.
+2. Em até 1–2 minutos (o servidor leva até 1 minuto para espalhar a mudança e o painel consulta a cada 20 s) o painel entra no jogo simulado **BOT × BAH**, que se repete a cada **2 minutos**:
+
+| Segundos do ciclo | O que aparece |
+|---|---|
+| 0–10 | **Hoje** (jogo das 21:00) e a **tabela rolando** |
+| 10–55 | **Ao vivo**, 1º tempo, com o minuto andando |
+| 20, 68 e 82 | **GOL!** piscando por 3 s (BOT, BAH, BOT) |
+| 55–60 | **INTERVALO** |
+| 60–105 | **Ao vivo**, 2º tempo |
+| 105–120 | **Fim**: **resultados** com o placar final e a tabela |
+
+3. Como o painel pergunta ao servidor a cada 20 s, ele pega "fotos" do ciclo: o gol (3 s) e o intervalo (5 s) só aparecem quando a consulta cai nessa janela. **Deixe rodando 10 a 15 minutos** para ver tudo; anote o que viu.
+4. **Para desligar**, volte ao controle, desmarque **Usar jogo simulado** (e **Apagar o painel**, se tiver marcado) e salve. Em até 2 minutos o painel volta aos jogos reais. Confira em <https://painel-brasileirao.painel-brasileirao.workers.dev/saude>: o `estado` deve voltar ao do dia (por exemplo `SEM_JOGO`) e a competição deve ser `brasileirao`.
+
+> O jogo simulado **nunca** é o padrão: se a configuração salva sumir ou estiver corrompida, o servidor volta sozinho ao modo real. Quem programa confere com `node scripts/check-deploy.mjs <url>` (falha se o simulado ou o standby estiverem ligados em produção) e com `node scripts/check-controle.mjs --demo` (liga, confere e desliga; usa a senha só do `server/.dev.vars` e nunca a imprime).
+
+---
+
 ## Passo 5 — Mandar o relatório e as fotos
 
 **Relatório (pelo navegador):**
 
 1. Ligue a placa no computador pela USB.
-2. Abra <https://caua-manuel.github.io/painel-brasileirao/gravar/>, vá até a seção **3** e clique em **Conectar**. Escolha a porta.
+2. Abra <https://caua-manuel.github.io/painel-brasileirao/gravar/>, vá até a seção **4** e clique em **Conectar**. Escolha a porta.
 3. Espere uns 30 segundos com o painel funcionando e clique em **Pedir relatório**.
-4. Clique em **Copiar tudo** e cole na conversa.
+4. A página mostra o **diagnóstico** com semáforo (verde = OK, amarelo = atenção, vermelho = erro) e o que fazer em cada caso: Wi-Fi fraco, memória baixa, servidor sem resposta, reinício por queda de tensão (fonte) ou por travamento, taxa de quadros baixa.
+5. Clique em **Copiar relatório + diagnóstico** e cole na conversa.
+
+**Variante leve:** se o diagnóstico mostrar **heap mínimo menor que 30 KB** ou **reinícios** (`reset=watchdog` ou `reset=queda_de_tensao`), grave de novo pelo `/gravar/` escolhendo a **variante leve** do mesmo modelo. Ela usa cerca de 18 KB a menos de RAM fixa e cerca de 16 KB a menos de memória de tela, com as mesmas telas. Queda de tensão é quase sempre a fonte: confira a [montagem](MONTAGEM.md) antes.
 
 *Outra forma:* qualquer monitor serial a **115200**; digite `relatorio` e Enter. Outros comandos: `teste`, `sair`, `portal`, `esquecer` (apaga o Wi-Fi salvo), `reiniciar`, `ajuda`.
 
@@ -183,7 +208,7 @@ O relatório parece com isto (não tem senha):
 
 ```text
 === RELATORIO PAINEL ===
-versao: 1.1.0 (abc1234)
+versao: 1.2.0 (abc1234)
 preset: padrao 128x64 driver=SHIFTREG clock=8MHz
 modo: normal ligado_ha=312 s reset=energia
 heap: livre=61234 min=48120
@@ -193,6 +218,7 @@ http: ultimo=200 atualizado=ha 7 s falhas=0
 listas: recebidas=15 telas=6
 desenho: laco=24.6/s quadros=11.2/s mais_lento=19 ms
 brilho: 55% (teto 80%)
+memoria: variante=normal cor=8bits listas=2 apos_dma=152340
 === FIM ===
 ```
 
@@ -211,7 +237,8 @@ brilho: 55% (teto 80%)
 
 ## Checklist
 
-- [ ] Fonte 5 V de pelo menos 4 A, GND comum entre fonte, painéis e ESP32
+- [ ] Fonte 5 V 10 A com fusível, GND comum entre fonte, painéis e ESP32 ([montagem](MONTAGEM.md))
+- [ ] Cabos flat no sentido certo: ESP32 → IN do 1, OUT → IN do próximo
 - [ ] Painéis **não** alimentados pela USB
 - [ ] Placa gravada pela página `/gravar/` (anotar o modelo escolhido)
 - [ ] Wi-Fi configurado pelo celular (rede Painel-Setup)
@@ -221,14 +248,17 @@ brilho: 55% (teto 80%)
 - [ ] Modo de teste: sem linhas repetidas nem flicker
 - [ ] Painel real mostrando jogos/tabela
 - [ ] Teste de queda do roteador: ponto vermelho após 2 min e volta sozinho
-- [ ] Relatório copiado e enviado
+- [ ] Modo demonstração: ao vivo, gol piscando, intervalo, fim, hoje, resultados e tabela rolando
+- [ ] Modo demonstração desligado no fim (`/saude` com o estado real e `brasileirao`)
+- [ ] Diagnóstico do `/gravar/` todo verde (ou variante leve gravada, se ele pedir)
+- [ ] Relatório + diagnóstico copiados e enviados
 - [ ] Fotos enviadas
 
 ---
 
 ## Para quem programa
 
-- Compilar localmente: `pio run -e esp32dev` em `firmware/` (ambientes: `esp32dev`, `esp32dev_fm6126a`, `esp32dev_64x32`, `adaptador`, `trinity`). O binário completo fica em `firmware/.pio/build/<ambiente>/firmware-completo.bin` e grava em `0x0` com `esptool.py --chip esp32 write_flash 0x0 firmware-completo.bin`.
+- Compilar localmente: `pio run -e esp32dev` em `firmware/` (ambientes: `esp32dev`, `esp32dev_fm6126a`, `esp32dev_64x32`, `adaptador`, `trinity` e a variante leve de cada um, com o sufixo `_leve`). O binário completo fica em `firmware/.pio/build/<ambiente>/firmware-completo.bin` e grava em `0x0` com `esptool.py --chip esp32 write_flash 0x0 firmware-completo.bin`.
 - Todos de uma vez, com os manifestos do gravador: `bash scripts/build-firmware.sh`.
 - Pinos, ordem dos painéis, varredura, chip, clock e cores ficam em [firmware/include/hardware.h](../firmware/include/hardware.h).
 - `secrets.h` é opcional (só para quem compila e não quer usar o portal); veja [firmware/README.md](../firmware/README.md).

@@ -25,6 +25,10 @@ jobs:
         working-directory: server
       - run: npm test
         working-directory: server
+      - name: Testes do diagnóstico e do gerador da montagem
+        run: node --test "scripts/test/*.test.mjs"
+      - name: Tabela de pinos do MONTAGEM.md confere com o hardware.h
+        run: node scripts/montagem.mjs check
 
   firmware:
     runs-on: ubuntu-latest
@@ -51,7 +55,8 @@ jobs:
       - name: Testes nativos
         run: pio test -e native
         working-directory: firmware
-      - name: Compilar os presets e gerar os binários completos
+      # Cada preset em duas variantes (normal e leve); o check exige que a leve use menos RAM.
+      - name: Compilar os presets e variantes e gerar os binários completos
         env:
           FIRMWARE_BUILD: ${{ github.sha }}
         run: |

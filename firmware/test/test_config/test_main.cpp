@@ -89,6 +89,10 @@ void reportIsCompactAndFlagsLowHeap() {
   report.slowestDrawMs = 18;
   report.brightnessPercent = 55;
   report.brightnessMax = 80;
+  report.variant = "leve";
+  report.colorBits = 5;
+  report.singleList = true;
+  report.heapAfterDma = 98000;
   char text[900];
   const size_t length = panel::formatReport(report, text, sizeof(text));
   TEST_ASSERT_EQUAL_UINT(std::strlen(text), length);
@@ -101,6 +105,7 @@ void reportIsCompactAndFlagsLowHeap() {
   TEST_ASSERT_NOT_NULL(std::strstr(text, "http: ultimo=200 atualizado=ha 12 s"));
   TEST_ASSERT_NOT_NULL(std::strstr(text, "laco=24.9/s quadros=3.1/s mais_lento=18 ms"));
   TEST_ASSERT_NOT_NULL(std::strstr(text, "brilho: 55% (teto 80%)"));
+  TEST_ASSERT_NOT_NULL(std::strstr(text, "memoria: variante=leve cor=5bits listas=1 apos_dma=98000"));
   TEST_ASSERT_NOT_NULL(std::strstr(text, "=== FIM ===\n"));
 
   report.lowHeap = false;

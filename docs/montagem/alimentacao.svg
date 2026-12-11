@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 640" width="100%" role="img" aria-labelledby="t d" font-family="system-ui, sans-serif">
+<title id="t">Alimentação: fonte de 5 V, painéis e ESP32 com GND comum</title>
+<desc id="d">A fonte de 5 V alimenta cada um dos 4 painéis por fios próprios, com fusível no positivo e capacitor em cada painel. A ESP32 recebe 5 V no pino VIN pela fonte, com GND comum; durante a gravação pelo USB o fio do VIN é solto.</desc>
+<rect width="360" height="640" fill="#fff"/>
+
+<!-- Fonte -->
+<rect x="95" y="12" width="170" height="70" rx="8" fill="#1f2a36"/>
+<text x="180" y="40" fill="#fff" font-size="17" font-weight="700" text-anchor="middle">Fonte 5 V</text>
+<text x="180" y="60" fill="#cfd8e3" font-size="12" text-anchor="middle">10 A ou mais (veja a tabela)</text>
+<circle cx="135" cy="82" r="6" fill="#d62d20"/><text x="127" y="104" font-size="13" font-weight="700" fill="#d62d20" text-anchor="end">V+</text>
+<circle cx="225" cy="82" r="6" fill="#111"/><text x="233" y="104" font-size="13" font-weight="700">V− (GND)</text>
+
+<!-- Fusível -->
+<path d="M135 88 V120" stroke="#d62d20" stroke-width="5"/>
+<rect x="117" y="120" width="36" height="22" rx="4" fill="#fff3c4" stroke="#8a6d1a" stroke-width="2"/>
+<text x="135" y="136" font-size="11" font-weight="700" text-anchor="middle">10 A</text>
+<text x="160" y="136" font-size="11.5" fill="#8a6d1a">fusível</text>
+
+<!-- Barramentos -->
+<path d="M135 142 V410" stroke="#d62d20" stroke-width="6"/>
+<path d="M225 88 V410" stroke="#111" stroke-width="6"/>
+<text x="128" y="170" font-size="11" fill="#d62d20" text-anchor="end">+5 V</text>
+<text x="232" y="170" font-size="11">GND</text>
+
+<!-- Painéis: um par de fios para cada -->
+<g font-size="13">
+  <rect x="8" y="185" width="80" height="42" rx="5" fill="#eef3f8" stroke="#1f2a36"/><text x="48" y="211" text-anchor="middle" font-weight="700">Painel 1</text>
+  <rect x="8" y="245" width="80" height="42" rx="5" fill="#eef3f8" stroke="#1f2a36"/><text x="48" y="271" text-anchor="middle" font-weight="700">Painel 2</text>
+  <rect x="8" y="305" width="80" height="42" rx="5" fill="#eef3f8" stroke="#1f2a36"/><text x="48" y="331" text-anchor="middle" font-weight="700">Painel 3</text>
+  <rect x="8" y="365" width="80" height="42" rx="5" fill="#eef3f8" stroke="#1f2a36"/><text x="48" y="391" text-anchor="middle" font-weight="700">Painel 4</text>
+</g>
+<g stroke-width="3" fill="none">
+  <path d="M88 198 H135" stroke="#d62d20"/><path d="M88 214 H100 V222 H225" stroke="#111"/>
+  <path d="M88 258 H135" stroke="#d62d20"/><path d="M88 274 H100 V282 H225" stroke="#111"/>
+  <path d="M88 318 H135" stroke="#d62d20"/><path d="M88 334 H100 V342 H225" stroke="#111"/>
+  <path d="M88 378 H135" stroke="#d62d20"/><path d="M88 394 H100 V402 H225" stroke="#111"/>
+</g>
+<!-- Capacitores (um por painel) -->
+<g stroke="#1f6fb2" stroke-width="2.5">
+  <path d="M116 198 V206 M110 206 H122 M110 210 H122 M116 210 V222"/>
+  <path d="M116 258 V266 M110 266 H122 M110 270 H122 M116 270 V282"/>
+  <path d="M116 318 V326 M110 326 H122 M110 330 H122 M116 330 V342"/>
+  <path d="M116 378 V386 M110 386 H122 M110 390 H122 M116 390 V402"/>
+</g>
+<text x="8" y="428" font-size="11.5" fill="#1f6fb2">capacitor 1000 µF 16 V em cada painel (+ no 5 V)</text>
+
+<!-- ESP32 -->
+<rect x="255" y="235" width="98" height="72" rx="8" fill="#1f2a36"/>
+<text x="304" y="262" fill="#fff" font-size="15" font-weight="700" text-anchor="middle">ESP32</text>
+<text x="304" y="281" fill="#cfd8e3" font-size="11" text-anchor="middle">VIN (5V)  GND</text>
+<text x="304" y="298" fill="#cfd8e3" font-size="11" text-anchor="middle">USB</text>
+<path d="M135 160 H180 V200 H280 V235" fill="none" stroke="#d62d20" stroke-width="3" stroke-dasharray="7 5"/>
+<text x="186" y="194" font-size="11" fill="#d62d20">fio VIN (solte p/ gravar)</text>
+<path d="M225 330 H325 V307" fill="none" stroke="#111" stroke-width="3"/>
+<text x="350" y="346" font-size="11" text-anchor="end">GND comum (sempre)</text>
+<path d="M255 290 C210 290 150 300 90 214" fill="none" stroke="#888" stroke-width="5" opacity=".7"/>
+<text x="150" y="290" font-size="11" fill="#666">cabo HUB75</text>
+
+<!-- Avisos -->
+<rect x="8" y="444" width="344" height="186" rx="8" fill="#fff6e0" stroke="#c99a1d"/>
+<text x="18" y="467" font-size="13.5" font-weight="700">Dois lados de energia: como evitar</text>
+<text x="18" y="490" font-size="12.5">• Gravando pelo USB? Solte o fio VIN antes.</text>
+<text x="18" y="510" font-size="12.5">   O GND pode e deve continuar ligado.</text>
+<text x="18" y="532" font-size="12.5">• Nunca USB do computador + VIN da fonte juntos:</text>
+<text x="18" y="552" font-size="12.5">   a corrente pode voltar para o USB do PC.</text>
+<text x="18" y="574" font-size="12.5">• Opção simples: ESP32 sempre pelo USB (carregador</text>
+<text x="18" y="594" font-size="12.5">   de celular), sem fio VIN, com o GND comum.</text>
+<text x="18" y="616" font-size="12.5">• Painéis nunca pelo USB: só pela fonte.</text>
+</svg>

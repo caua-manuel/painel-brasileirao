@@ -62,6 +62,7 @@ class MatrixSink final : public panel::PixelSink {
 MatrixSink pixels;
 bool displayReady = false;
 uint8_t brightnessPercent = HW_BRIGHTNESS_BOOT;
+uint32_t heapAfterDma = 0;
 
 void setBrightness(uint8_t percent) {
   brightnessPercent = percent;
@@ -190,6 +191,10 @@ void printReport() {
   report.slowestDrawMs = drawStats.slowestMs;
   report.brightnessPercent = brightnessPercent;
   report.brightnessMax = HW_BRIGHTNESS_MAX;
+  report.variant = FIRMWARE_VARIANT;
+  report.colorBits = PANEL_COLOR_BITS;
+  report.singleList = PANEL_SINGLE_LIST != 0;
+  report.heapAfterDma = heapAfterDma;
   char text[900];
   panel::formatReport(report, text, sizeof(text));
   Serial.print(text);
@@ -330,10 +335,17 @@ void drawNormal(uint32_t now) {
   if (!shared.lock || xSemaphoreTake(shared.lock, 0) != pdTRUE) return;
   auto frame = rotation.frame(now);
   bool changed = forceRedraw;
+#if PANEL_SINGLE_LIST
+  // A rede só reescreve a lista única com a trava e sem gol na tela; a rotação recomeça nela.
+  shared.goal = hasList && frame.goal;
+  if (shared.pending) {
+    shared.pending = false;
+#else
   const auto& pending = shared.lists[1U - shared.active];
   if (shared.pending && (!frame.goal || pending.standby || pending.length == 0)) {
     shared.active = 1U - shared.active;
     shared.pending = false;
+#endif
     rotation.accept(shared.lists[shared.active], now, shared.receivedAt);
     frame = rotation.frame(now);
     changed = true;
@@ -395,9 +407,9 @@ void setup() {
   Serial.begin(115200);
   pinMode(BOOT_BUTTON, INPUT_PULLUP);
   loadSettings();
-  Serial.printf("\nPainel Brasileirao %s (%s) preset=%s %dx%d driver=%s clock=%dMHz scan=1/%d reset=%s\n",
+  Serial.printf("\nPainel Brasileirao %s (%s) preset=%s %dx%d driver=%s clock=%dMHz scan=1/%d variante=%s cor=%dbits reset=%s\n",
     FIRMWARE_VERSION, FIRMWARE_BUILD, HW_PRESET_NAME, PANEL_WIDTH, PANEL_HEIGHT, HW_STR(HW_DRIVER),
-    HW_CLOCK_MHZ, HW_SCAN, resetReason());
+    HW_CLOCK_MHZ, HW_SCAN, FIRMWARE_VARIANT, PANEL_COLOR_BITS, resetReason());
 
   displayReady = display.begin();
   if (displayReady) {
@@ -407,7 +419,8 @@ void setup() {
   } else {
     Serial.println("Falha ao inicializar HUB75.");
   }
-  Serial.printf("heap livre=%lu apos o DMA do painel\n", static_cast<unsigned long>(ESP.getFreeHeap()));
+  heapAfterDma = ESP.getFreeHeap();
+  Serial.printf("heap livre=%lu apos o DMA do painel\n", static_cast<unsigned long>(heapAfterDma));
 
   // Janela do modo de teste: apertar BOOT (ou digitar "teste") logo depois de ligar.
   // Segurar BOOT no instante em que a placa liga faz o ESP32 entrar no modo de gravação, por isso a janela.

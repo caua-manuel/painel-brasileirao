@@ -8,7 +8,10 @@ on:
       - web/**
       - firmware/**
       - docs/BANCADA.md
+      - docs/MONTAGEM.md
+      - docs/montagem/**
       - scripts/build-firmware.sh
+      - scripts/montagem.mjs
       - scripts/firmware-site.mjs
       - .github/workflows/pages.yml
   workflow_dispatch:
@@ -44,16 +47,19 @@ jobs:
           path: ~/.platformio
           key: pio-${{ runner.os }}-${{ hashFiles('firmware/platformio.ini') }}
       - run: pip install platformio==6.2.0
-      # Simulador na raiz, gravador web em /gravar/ e guia da bancada em /bancada/.
+      # Simulador na raiz, gravador web em /gravar/, guia da bancada em /bancada/ e montagem em /montagem/.
       - name: Montar o site
         env:
           FIRMWARE_BUILD: ${{ github.sha }}
         run: |
           export FIRMWARE_BUILD="${FIRMWARE_BUILD::7}"
-          mkdir -p _site/gravar _site/bancada
+          node scripts/montagem.mjs check
+          mkdir -p _site/gravar _site/bancada _site/montagem/montagem
           cp -r simulator/. _site/
-          cp web/gravar/index.html _site/gravar/
+          cp web/gravar/index.html web/gravar/diagnostico.mjs _site/gravar/
           cp web/bancada/index.html docs/BANCADA.md _site/bancada/
+          cp web/montagem/index.html docs/MONTAGEM.md _site/montagem/
+          cp docs/montagem/*.svg _site/montagem/montagem/
           bash scripts/build-firmware.sh _site/gravar/firmware
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

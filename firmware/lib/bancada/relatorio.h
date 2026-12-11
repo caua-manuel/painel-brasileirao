@@ -34,6 +34,10 @@ struct Report {
   uint32_t slowestDrawMs;
   uint8_t brightnessPercent;
   uint8_t brightnessMax;
+  const char* variant;       // normal ou leve (variantes de memória, docs/PROGRESSO.md)
+  int colorBits;             // profundidade de cor do DMA por canal
+  bool singleList;           // true = uma lista de desenho só (variante leve)
+  uint32_t heapAfterDma;     // heap livre logo depois de alocar o DMA do painel
 };
 
 // Escreve um bloco curto para colar numa conversa. Retorna o tamanho escrito (sem o '\0').

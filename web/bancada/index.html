@@ -40,6 +40,12 @@ try {
       caixa.checked = localStorage.getItem(chave) === '1' || caixa.checked;
       caixa.addEventListener('change', () => localStorage.setItem(chave, caixa.checked ? '1' : '0'));
     });
+    // Links relativos do repositório: a montagem tem página própria; o resto abre no GitHub.
+    alvo.querySelectorAll('a[href]').forEach(a => {
+      const href = a.getAttribute('href');
+      if (href === 'MONTAGEM.md') a.href = '../montagem/';
+      else if (href.startsWith('../')) a.href = 'https://github.com/caua-manuel/painel-brasileirao/blob/main/' + href.slice(3);
+    });
     alvo.querySelectorAll('a[href^="http"]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; });
   } catch {
     const pre = document.createElement('pre');
