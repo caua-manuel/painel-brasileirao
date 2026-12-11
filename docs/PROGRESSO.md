@@ -138,3 +138,20 @@ Heap mínimo real das duas variantes com TLS e DMA; se a cor de 6 bits é indist
 - Na CI (Linux) a RAM estática medida é 113.144 B na normal e 94.296 B na leve, a mesma economia de 18.848 B medida no Windows (113.168 → 94.320 B); a diferença de 24 B vem do toolchain.
 - Responderam HTTP 200: a raiz, `/gravar/`, `/gravar/diagnostico.mjs`, `/bancada/`, `/montagem/`, o `MONTAGEM.md`, os três SVGs, `/controle.html` e o `presets.json`. O `firmware-site.mjs check` validou a cópia baixada do Pages: 10 manifestos e binários, versão `1.2.0+b4bcac4`.
 - `check-deploy.mjs` passou de novo depois do merge: produção em modo real, Brasileirão, sem standby. Worker, KV, segredos, tag `brasileirao-v1` e snapshots de ouro não foram alterados.
+
+## Senha de controle e demonstração rápida (11/12/2026)
+
+### Senha de controle
+
+- `npx wrangler secret list` respondeu "Worker painel-brasileirao not found": o wrangler desta máquina está logado em outra conta Cloudflare, que não é a dona do Worker nem do KV de produção. Por isso não dá para listar, cadastrar ou trocar segredos daqui, e o repositório não tem segredos de deploy no GitHub Actions.
+- Decisão: a senha que já estava em `server/.painel-admin-token` (fora do git) foi testada no Worker. Um `POST /config` com corpo inválido respondeu 400, ou seja, a senha passou e nada foi gravado. Ela foi copiada para `server/.dev.vars` (no `.gitignore`) sem ser impressa. Gerar uma senha nova sem poder cadastrá-la deixaria o controle quebrado, então não foi gerada.
+- `node scripts/check-controle.mjs --demo` com a senha real: sem senha 401; senha aleatória 401; corpo inválido 400; ligar o simulado 200, e `/painel` mostrou o jogo simulado; a restauração respondeu 200 com `modo auto`, Brasileirão, `simulado false` e `standby false`. `/saude` ao final: `competicao brasileirao`, `estado SEM_JOGO`.
+
+### Demonstração rápida
+
+- Causa: com o ciclo de 120 s, o gol de 3 s e o intervalo de 5 s, a placa que consulta a cada 20 s só via o gol por sorte (o guia pedia 10–15 minutos).
+- Decisão: o campo opcional `simulado_rapido` (ausente equivale a ligado quando `simulado: true`) troca para um ciclo de 100 s: gols aos 22, 58 e 74 s, cada um por 8 s na resposta; intervalo de 44 a 50 s; fim de 84 a 100 s. Junto, `proxima_consulta_s` passa a 5. Cada fase e cada pausa entre gols dura mais que 5 s, então a placa vê todas.
+- A frequência usa o campo `proxima_consulta_s`, que já existe no contrato e que o firmware já obedece. Por isso o firmware não muda e não precisa ser regravado. O campo opcional `poll_ms` (de 5.000 a 300.000) escolhe a consulta só no modo simulado; ausente, fica 5 s na demonstração rápida e 20 s em todo o resto.
+- Não mudam: o modo real (sempre 20 s), `DEFAULT_CONFIG`, os snapshots de ouro e o ciclo de 120 s do `MODO_SIMULADO=1`, que segue nos snapshots. O `controle.html` manda só os seis campos, então liga a demonstração rápida sem mudança.
+- Tempo esperado na placa: primeiro gol em até 60 s depois de entrar no simulado (até 40 s de espera pelo gol mais até 20 s da última consulta lenta). Os três gols, o intervalo, o fim e as telas de hoje, resultados e tabela aparecem em até cerca de 2 minutos. Um teste novo (`server/test/demo-rapida.test.mjs`) imita a placa nas duas resoluções, em todos os 100 instantes de ativação, e confere tudo em menos de 3 minutos.
+- Deploy do Worker: **pendente**. O wrangler daqui está na conta errada (ver acima). Quem tem acesso à conta dona do Worker roda `cd server && npx wrangler deploy`; depois, `node scripts/check-deploy.mjs` e `node scripts/check-controle.mjs --demo`. Até lá, a produção continua com o ciclo de 120 s e a consulta de 20 s.

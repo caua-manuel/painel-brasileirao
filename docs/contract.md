@@ -9,7 +9,7 @@ O corpo JSON cabe em 8 KiB (8.192 bytes). Sem telas com rolagem, o corpo tem men
 | `schema` | Inteiro `1`. A adição de `config` é compatível com o firmware que ignora campos desconhecidos. Mudanças incompatíveis exigem uma nova versão de schema. |
 | `gerado_em` | Data e hora de geração em ISO 8601, com o deslocamento de `America/Sao_Paulo`. |
 | `modo` | Estado do servidor em minúsculas: `sem_jogo`, `pre_jogo`, `ao_vivo` ou `pos_jogo`. |
-| `proxima_consulta_s` | Intervalo em segundos até a próxima consulta. O Worker simulado retorna `20`. |
+| `proxima_consulta_s` | Intervalo em segundos até a próxima consulta. Fora do modo simulado o Worker retorna sempre `20`. Com `config.simulado` ligado, retorna `ceil(config.poll_ms / 1000)` quando `poll_ms` existe; senão `5` na demonstração rápida e `20` com `simulado_rapido: false`. O firmware já obedece a esse campo. |
 | `config` | Configuração do painel, com os campos definidos abaixo. |
 | `telas` | Lista ordenada de telas. Comece pela primeira e avance após `dur_ms`, voltando ao início depois da última. |
 
@@ -23,9 +23,11 @@ O corpo JSON cabe em 8 KiB (8.192 bytes). Sem telas com rolagem, o corpo tem men
 | `rolagem_px_s` | Número de 6 a 30, inclusive. O compositor usa essa velocidade em pixels por segundo na tabela. | `14` |
 | `simulado` | Booleano. `true` força o uso do jogo simulado. O servidor também usa o jogo simulado quando falta a configuração do provedor real ou `MODO_SIMULADO=1`. | `false` |
 | `standby` | Booleano. Com `true`, o compositor devolve `telas: []` em qualquer modo e o firmware apaga o painel. | `false` |
+| `simulado_rapido` | Opcional, booleano. Só vale com `simulado: true`; ausente equivale a `true`. Liga o ciclo de demonstração de 100 s (gols aos 22, 58 e 74 s, cada um por 8 s na resposta; intervalo de 44 a 50 s; fim de 84 a 100 s) e a consulta a cada 5 s. Com `false`, usa o ciclo de 120 s e a consulta de 20 s. | ausente |
+| `poll_ms` | Opcional, inteiro de 5.000 a 300.000. Só vale com o servidor no modo simulado e muda `proxima_consulta_s`. O modo real ignora o campo. | ausente |
 | `competicao` | Opcional. Aceita `brasileirao`, `libertadores`, `sul-americana`, `copa-do-brasil`, `premier-league`, `la-liga` e `champions`. | `brasileirao` |
 
-O `modo` no objeto principal informa o estado do servidor. `config.modo` informa a configuração solicitada. O `GET /painel` usa a configuração gravada no KV quando disponível e aplica os valores padrão quando não há uma configuração válida. `validarConfig` exige os seis campos e rejeita valores inválidos e chaves extras na entrada de configuração.
+O `modo` no objeto principal informa o estado do servidor. `config.modo` informa a configuração solicitada. O `GET /painel` usa a configuração gravada no KV quando disponível e aplica os valores padrão quando não há uma configuração válida. `validarConfig` exige os seis campos, aceita os opcionais `competicao`, `simulado_rapido` e `poll_ms`, e rejeita valores inválidos e chaves extras na entrada de configuração.
 
 - `auto` mostra `ao_vivo` durante o jogo simulado. Fora dele, a rotação é `hoje`, `resultados` e `tabela`, conforme os dados disponíveis.
 - `so_ao_vivo` mostra `ao_vivo` durante o jogo. Sem jogo ao vivo, mostra apenas `hoje`, com a agenda ou a mensagem `SEM JOGO`.

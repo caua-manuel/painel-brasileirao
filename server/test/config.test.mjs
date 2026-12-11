@@ -110,7 +110,8 @@ it('usa o jogo simulado quando forçado ou quando não há provedor real', () =>
   const loadRealMatch = vi.fn(() => real);
 
   expect(selectMatch(now, DEFAULT_CONFIG)).toEqual(simulated);
-  expect(selectMatch(now, { ...DEFAULT_CONFIG, simulado: true }, loadRealMatch)).toEqual(simulated);
+  expect(selectMatch(now, { ...DEFAULT_CONFIG, simulado: true, simulado_rapido: false }, loadRealMatch)).toEqual(simulated);
+  expect(selectMatch(now, { ...DEFAULT_CONFIG, simulado: true }, loadRealMatch)).toEqual(simulate(now, undefined, true));
   expect(loadRealMatch).not.toHaveBeenCalled();
   expect(selectMatch(now, DEFAULT_CONFIG, loadRealMatch)).toBe(real);
   expect(loadRealMatch).toHaveBeenCalledWith(now);

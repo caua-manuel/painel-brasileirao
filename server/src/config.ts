@@ -11,7 +11,15 @@ export interface Config {
   simulado: boolean;
   standby: boolean;
   competicao?: CompetitionId;
+  /** Só vale com simulado=true. Ausente equivale a true: ciclo de 100 s e consulta de 5 s. */
+  simulado_rapido?: boolean;
+  /** Só vale com simulado=true. Intervalo de consulta da placa em ms, de 5.000 a 300.000. */
+  poll_ms?: number;
 }
+
+const optionalFields = ['competicao', 'simulado_rapido', 'poll_ms'];
+export const POLL_MS_MIN = 5000;
+export const POLL_MS_MAX = 300_000;
 
 export const DEFAULT_CONFIG: Readonly<Config> = Object.freeze({
   modo: 'auto',
@@ -38,7 +46,7 @@ export function validarConfig(entrada: unknown): ValidationResult {
   }
 
   const fields: Record<string, unknown> = { ...entrada };
-  const { modo, tela_fixa, brilho, rolagem_px_s, simulado, standby, competicao } = fields;
+  const { modo, tela_fixa, brilho, rolagem_px_s, simulado, standby, competicao, simulado_rapido, poll_ms } = fields;
   const validMode = isOneOf(modes, modo);
   const validScreen = isOneOf(fixedScreens, tela_fixa);
   const validBrightness = isInRange(brilho, 5, 100);
@@ -46,13 +54,18 @@ export function validarConfig(entrada: unknown): ValidationResult {
   const validSimulation = typeof simulado === 'boolean';
   const validStandby = typeof standby === 'boolean';
   const erros = Object.keys(fields)
-    .filter(field => field !== 'competicao' && !Object.hasOwn(DEFAULT_CONFIG, field))
+    .filter(field => !optionalFields.includes(field) && !Object.hasOwn(DEFAULT_CONFIG, field))
     .map(field => `Campo desconhecido: ${field}.`);
   if (Object.hasOwn(fields, 'competicao') && !isCompetitionId(competicao)) erros.push('competicao inválida.');
+  if (Object.hasOwn(fields, 'simulado_rapido') && typeof simulado_rapido !== 'boolean') erros.push('simulado_rapido deve ser um booleano.');
+  const validPoll = Number.isInteger(poll_ms) && isInRange(poll_ms, POLL_MS_MIN, POLL_MS_MAX);
+  if (Object.hasOwn(fields, 'poll_ms') && !validPoll) erros.push(`poll_ms deve ser um inteiro entre ${POLL_MS_MIN} e ${POLL_MS_MAX}.`);
 
   if (validMode && validScreen && validBrightness && validScrollSpeed && validSimulation && validStandby && !erros.length) {
     return { ok: true, config: { modo, tela_fixa, brilho, rolagem_px_s, simulado, standby,
-      ...(isCompetitionId(competicao) ? { competicao } : {}) } };
+      ...(isCompetitionId(competicao) ? { competicao } : {}),
+      ...(typeof simulado_rapido === 'boolean' ? { simulado_rapido } : {}),
+      ...(validPoll ? { poll_ms: poll_ms as number } : {}) } };
   }
 
   if (!validMode) erros.push(`modo deve ser um de: ${modes.join(', ')}.`);
