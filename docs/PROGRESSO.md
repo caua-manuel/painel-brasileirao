@@ -131,3 +131,10 @@ Os cinco presets têm a mesma RAM estática em cada variante. O DMA é heap aloc
 ### Ainda só a placa valida
 
 Heap mínimo real das duas variantes com TLS e DMA; se a cor de 6 bits é indistinguível no painel; a lista única sem tremidas na troca de tela; consumo real da fonte (os números acima são estimativas); ordem e rotação dos painéis no 2×2; o ciclo do modo demonstração no painel (gol piscando, intervalo, fim); o diagnóstico com um relatório real; o portal cativo em Android e iPhone.
+
+### Verificação remota
+
+- PR #10 mesclado depois da CI verde (checks: typecheck, 163 testes do servidor, 18 testes dos scripts, `montagem.mjs check` e varredura de segredos; firmware: 19 testes nativos e os 10 ambientes compilados). CI e GitHub Pages verdes na `main` (`b4bcac4`).
+- Na CI (Linux) a RAM estática medida é 113.144 B na normal e 94.296 B na leve, a mesma economia de 18.848 B medida no Windows (113.168 → 94.320 B); a diferença de 24 B vem do toolchain.
+- Responderam HTTP 200: a raiz, `/gravar/`, `/gravar/diagnostico.mjs`, `/bancada/`, `/montagem/`, o `MONTAGEM.md`, os três SVGs, `/controle.html` e o `presets.json`. O `firmware-site.mjs check` validou a cópia baixada do Pages: 10 manifestos e binários, versão `1.2.0+b4bcac4`.
+- `check-deploy.mjs` passou de novo depois do merge: produção em modo real, Brasileirão, sem standby. Worker, KV, segredos, tag `brasileirao-v1` e snapshots de ouro não foram alterados.
